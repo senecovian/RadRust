@@ -1,0 +1,117 @@
+import { Button, LineEdit, Palette, ScrollView, StandardListView, TabWidget } from "std-widgets.slint";
+import { Document } from "document.slint";
+
+component PropertyRow inherits HorizontalLayout {
+    in property <string> label;
+    in-out property <string> value;
+    in property <bool> editable;
+    spacing: 5px;
+    Text {
+        width: 76px;
+        text: root.label;
+        color: Palette.foreground;
+        vertical-alignment: center;
+    }
+    LineEdit {
+        min-width: 0px;
+        horizontal-stretch: 1;
+        text <=> root.value;
+        read-only: !root.editable;
+        accessible-label: root.label;
+    }
+}
+
+export component Inspector inherits VerticalLayout {
+    in-out property <int> page;
+    spacing: 0px;
+
+    Rectangle {
+        height: 28px;
+        background: Palette.alternate-background;
+        Text {
+            x: 8px;
+            width: parent.width - 16px;
+            height: parent.height;
+            text: "Inspector";
+            color: Palette.alternate-foreground;
+            vertical-alignment: center;
+            font-weight: 600;
+        }
+    }
+
+    TabWidget {
+        current-index <=> root.page;
+        vertical-stretch: 1;
+        Tab {
+            title: "Properties";
+            properties := ScrollView {
+                content-width: max(0px, self.width - 12px);
+                VerticalLayout {
+                    width: properties.content-width;
+                    padding: 7px;
+                    spacing: 5px;
+                    alignment: start;
+                    if !Document.loaded: Text { text: "No project open"; color: Palette.foreground; }
+                    if Document.loaded: VerticalLayout {
+                        spacing: 5px;
+                        Text {
+                            text: Document.node-name + "  (" + Document.node-kind + ")";
+                            color: Palette.foreground;
+                            font-weight: 600;
+                            overflow: elide;
+                        }
+                        Rectangle { height: 1px; background: Palette.border; }
+                        PropertyRow { label: Document.has-selection ? "Text" : "Title"; value <=> Document.edit-text; editable: Document.editable; }
+                        if Document.has-selection: PropertyRow { label: "X"; value <=> Document.edit-x; editable: Document.editable; }
+                        if Document.has-selection: PropertyRow { label: "Y"; value <=> Document.edit-y; editable: Document.editable; }
+                        PropertyRow { label: "Width"; value <=> Document.edit-width; editable: Document.editable; }
+                        PropertyRow { label: "Height"; value <=> Document.edit-height; editable: Document.editable; }
+                        HorizontalLayout {
+                            spacing: 4px;
+                            Button { text: "Apply"; enabled: Document.editable; clicked => { Document.apply-properties(); } }
+                            Rectangle { horizontal-stretch: 1; }
+                            if Document.has-selection || Document.multiple-forms: Button {
+                                text: Document.has-selection ? "Remove control" : "Remove form";
+                                enabled: Document.editable;
+                                clicked => { Document.remove-item(); }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        Tab {
+            title: "Events";
+            VerticalLayout {
+                padding: 7px;
+                spacing: 5px;
+                alignment: start;
+                if Document.has-event: Text { text: Document.node-name; font-weight: 600; color: Palette.foreground; overflow: elide; }
+                if Document.has-event: PropertyRow { label: Document.event-name; value <=> Document.handler; editable: Document.editable; }
+                if Document.has-event: HorizontalLayout {
+                    Button { text: "Apply"; enabled: Document.editable; clicked => { Document.apply-event(); } }
+                    Rectangle { horizontal-stretch: 1; }
+                }
+                if !Document.has-event: Text { text: "No control event selected"; color: Palette.foreground; wrap: word-wrap; }
+            }
+        }
+        Tab {
+            title: "Review";
+            VerticalLayout {
+                padding: 7px;
+                spacing: 6px;
+                Text {
+                    text: Document.reviewing ? Document.proposal-summary : "No proposal open";
+                    color: Palette.foreground;
+                    wrap: word-wrap;
+                }
+                if Document.reviewing: StandardListView {
+                    model: Document.changes;
+                    vertical-stretch: 1;
+                    accessible-label: "Proposal changes";
+                }
+                if !Document.reviewing: Rectangle { vertical-stretch: 1; }
+            }
+        }
+    }
+}

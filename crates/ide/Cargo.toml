@@ -1,0 +1,23 @@
+[package]
+name = "radrust-ide"
+version.workspace = true
+edition.workspace = true
+rust-version = "1.95"
+
+[dependencies]
+radrust-core.workspace = true
+rfd = "0.18"
+serde_json.workspace = true
+slint = { version = "=1.19.1", default-features = false, features = [
+    "accessibility",
+    "backend-winit",
+    "compat-1-2",
+    "renderer-software",
+] }
+
+[build-dependencies]
+slint-build = "=1.19.1"
+
+[dev-dependencies]
+image = { version = "0.25", default-features = false, features = ["png"] }
+tempfile.workspace = true

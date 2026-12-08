@@ -1,0 +1,58 @@
+import { Shape, GesturePreview } from "canvas.slint";
+
+export global Document {
+    in-out property <bool> loaded;
+    in-out property <bool> editable;
+    in-out property <bool> reviewing;
+    in-out property <bool> proposed;
+    in-out property <bool> has-selection;
+    in-out property <bool> has-event;
+    in-out property <bool> multiple-forms;
+    in-out property <int> placing: -1;
+    in-out property <int> form-width;
+    in-out property <int> form-height;
+    in-out property <string> project-name;
+    in-out property <string> file-name;
+    in-out property <string> form-title;
+    in-out property <string> node-name;
+    in-out property <string> node-kind;
+    in-out property <string> status;
+    in-out property <string> proposal-summary;
+    in-out property <string> source;
+    in-out property <string> edit-text;
+    in-out property <string> edit-x;
+    in-out property <string> edit-y;
+    in-out property <string> edit-width;
+    in-out property <string> edit-height;
+    in-out property <string> handler;
+    in-out property <string> event-name;
+    in-out property <int> form-index: -1;
+    in-out property <int> control-index: -1;
+    in-out property <[StandardListViewItem]> forms;
+    in-out property <[StandardListViewItem]> outline;
+    in-out property <[Shape]> controls;
+    in-out property <[StandardListViewItem]> palette;
+    in-out property <[StandardListViewItem]> changes;
+    in-out property <GesturePreview> gesture;
+
+    callback start-project();
+    callback open-project();
+    callback reload();
+    callback export-resource();
+    callback open-proposal();
+    callback compare(bool);
+    callback accept-proposal();
+    callback reject-proposal();
+    callback select-form(int);
+    callback select-control(int);
+    callback new-form();
+    callback remove-item();
+    callback arm-tool(int);
+    callback apply-properties();
+    callback apply-event();
+    callback pointer-start(float, float, float);
+    callback pointer-move(float, float);
+    callback pointer-end(float, float);
+    callback cancel-gesture();
+    callback nudge(int, int);
+}

@@ -4,9 +4,23 @@
 
 RadRust is designed to cover the full desktop development workflow. Design forms, wire their events to Rust, edit and debug the application, and build packages for the selected widgetsets. The same form and Rust handlers work with the shared control API. The required desktop targets are Win32 and Qt Widgets on Windows, GTK 4 and Qt Widgets on Linux, and AppKit and Qt Widgets on macOS.
 
-**Status:** In development. The working build includes a resource-based Windows form designer with a direct-manipulation canvas, plus a standalone CLI for inspecting forms, reviewing and applying proposals, and exporting Win32 resources.
+**Status:** In development. The Slint desktop IDE includes a project explorer, component palette, form canvas, inspector, and proposal review. The standalone CLI shares the same project files and form commands. A separate Windows designer provides a native Win32 preview.
 
-## Try the designer
+## Try the desktop IDE
+
+The Slint IDE targets Windows, Linux, and macOS. Build with Rust 1.95 or newer. Windows needs the MSVC build tools. Linux needs a supported X11 or Wayland desktop, Fontconfig development files and `pkg-config` to build, and a desktop portal or Zenity for native file dialogs. macOS uses the platform's desktop and developer tools.
+
+Open the included demo in the IDE:
+
+```text
+cargo run --locked -p radrust-ide -- examples/support-request.radform.json
+```
+
+Use **Open proposal** and select `examples/support-request.proposal.json`. **Current** and **Proposed** switch the form canvas and the **Review** inspector lists the affected items. In **Proposed**, pick a control from the palette to place it, drag existing controls, resize them with the selection handle, or edit properties and event bindings. The original form stays on disk until **Accept**. Use **Reject** to discard the proposal and any edits made during review.
+
+The **Form JSON** tab shows the resource shared by the GUI and CLI. **Export Win32** writes a native `.rc` resource. The Slint canvas displays portable previews. For actual Windows controls and interactive input testing, use the Win32 designer below. Open a copy of the demo form if you want to keep a clean demo for future runs.
+
+## Try the native Win32 designer
 
 Build on Windows with Rust, the MSVC C++ build tools, and the Windows SDK installed. Open a copy of the bundled form from PowerShell.
 

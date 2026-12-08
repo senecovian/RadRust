@@ -22,7 +22,9 @@ Select one widgetset per binary at build time. Keep shared forms and Rust applic
 
 Evaluate `native-gui` for reusable adapter or test code across Win32, GTK 4, and AppKit. Check support for resource-instantiated widgets, events, and an independent Qt Widgets adapter before integrating it. [native-gui documentation](https://docs.rs/native-gui/latest/native_gui/)
 
-Use Qt Widgets Designer `.ui` files for the IDE shell, inspector, editor host, and panels. Draw insertion guides and selection handles in the designer canvas. Keep the CLI and exported apps independently buildable. To add a platform, qualify an existing widgetset there or implement another adapter and run the same contract tests before advertising support.
+The desktop IDE shell uses declarative `.slint` files with the Winit backend and software renderer. Windows, Linux, and macOS share the shell and file dialogs. The design canvas renders the portable form model and handles placement, selection, and resizing. The Win32 preview and export use their native widgetset. Keep the CLI and exported apps independently buildable. To add a platform, qualify an existing widgetset there or implement another adapter and run the same contract tests before advertising support. [Slint Winit backend](https://docs.slint.dev/latest/docs/slint/guide/backends-and-renderers/backend_winit/) · [Slint licensing](https://github.com/slint-ui/slint/blob/master/LICENSES/LicenseRef-Slint-Royalty-free-2.0.md)
+
+The shell uses the shared conventions of Delphi, WinForms, MFC, and Lazarus. Stock Slint Fluent menus, tabs, lists, and input controls supply the desktop chrome and theme. The project explorer and palette flank the form canvas and a compact properties and events inspector. Proposal comparison and review share the Design and Form JSON views. [Delphi Form Designer](https://docwiki.embarcadero.com/RADStudio/Athens/en/Form_Designer) · [WinForms Designer](https://learn.microsoft.com/en-us/visualstudio/get-started/csharp/tutorial-windows-forms-picture-viewer-controls?view=visualstudio) · [MFC Dialog Editor](https://learn.microsoft.com/en-us/cpp/windows/dialog-editor?view=msvc-170) · [Lazarus IDE](https://www.freepascal.org/~michael/articles/lazarus/lazarus.pdf#page=3) · [Slint widget styles](https://docs.slint.dev/latest/docs/slint/reference/std-widgets/style/)
 
 ## Portable controls and toolkit extensions
 
@@ -84,6 +86,7 @@ Run hosted agents under a tested provider sandbox or OS-enforced isolation. Medi
 
 | Need | Proposed dependency or tool |
 | --- | --- |
+| Desktop IDE | Slint and `slint-build` for declarative UI, `rfd` for native file dialogs. [Slint](https://docs.slint.dev/latest/docs/rust/slint/) · [rfd](https://docs.rs/rfd/latest/rfd/) |
 | Widgetsets | `windows` and `embed-resource` for Win32. `cxx`, CMake, and Qt 6 Widgets for Qt. `gtk4` and `gio` for GTK. `objc2-app-kit` for AppKit. Pin and test each SDK independently. |
 | CLI, forms, and stable IDs | `clap`, `serde`, `serde_json`, `schemars`, `uuid`, and `thiserror`. [clap](https://docs.rs/clap/latest/clap/) · [Serde](https://serde.rs/) · [schemars](https://docs.rs/schemars/) · [uuid](https://docs.rs/uuid/) · [thiserror](https://docs.rs/thiserror/) |
 | Workspace, processes, and diagnostics | `cargo_metadata` for Cargo's formats, `tokio` for asynchronous child processes and I/O, and `tracing` for local diagnostics. Add `notify` when external edits need live refresh and test file replacement events on Windows. [cargo_metadata](https://docs.rs/cargo_metadata/) · [Tokio](https://docs.rs/tokio/) · [tracing](https://docs.rs/tracing/) · [notify](https://docs.rs/notify/) |
