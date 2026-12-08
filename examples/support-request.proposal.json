@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "base_revision": "fd999cfdddce5c7e86b5b5c782fd297266057ff2e807283b1124d12a497ed56a",
+  "description": "Clarify the submit action and let the user request an email copy.",
+  "actions": [
+    {
+      "action": "set_control",
+      "form_id": "main",
+      "control": {
+        "id": "send",
+        "kind": "button",
+        "text": "Send request",
+        "bounds": { "x": 159, "y": 119, "width": 77, "height": 17 },
+        "handler": "support::send"
+      }
+    },
+    {
+      "action": "add_control",
+      "form_id": "main",
+      "control": {
+        "id": "send_copy",
+        "kind": "checkbox",
+        "text": "Email me a copy",
+        "bounds": { "x": 14, "y": 95, "width": 222, "height": 13 },
+        "handler": "support::set_send_copy"
+      }
+    }
+  ]
+}
