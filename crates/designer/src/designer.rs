@@ -9,11 +9,18 @@ use radrust_core::{
 };
 use windows_sys::Win32::Foundation::HWND;
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
-use windows_sys::Win32::UI::Controls::{CheckRadioButton, EM_SETLIMITTEXT};
+use windows_sys::Win32::UI::Controls::{
+    BST_CHECKED, BST_UNCHECKED, CheckDlgButton, CheckRadioButton, EM_SETLIMITTEXT,
+    IsDlgButtonChecked,
+};
 use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
+use crate::canvas::{self, Canvas};
+use crate::form_dialog::edit_form;
 use crate::ids::*;
-use crate::native::{self, FileChoice, enable, item, message, push_string, set_text, show, text};
+use crate::native::{
+    self, FileChoice, enable, item, message, number, push_string, set_text, show, text,
+};
 
 pub fn run(path: Option<PathBuf>) {
     let mut designer = Designer::default();
@@ -81,7 +88,7 @@ unsafe extern "system" fn dialog_proc(
     wparam: usize,
     lparam: isize,
 ) -> isize {
-    if msg == WM_CLOSE || (msg == WM_COMMAND && wparam as u16 as i32 == IDCANCEL) {
+    if msg == WM_CLOSE {
         unsafe { DestroyWindow(dialog) };
         return 1;
     }
@@ -92,7 +99,10 @@ unsafe extern "system" fn dialog_proc(
     if msg == WM_INITDIALOG {
         unsafe { SetWindowLongPtrW(dialog, GWLP_USERDATA, lparam) };
     }
-    if msg != WM_INITDIALOG && msg != WM_COMMAND && msg != native::PREVIEW_SELECT {
+    if !matches!(
+        msg,
+        WM_INITDIALOG | WM_COMMAND | canvas::SELECT | canvas::COMMIT
+    ) {
         return 0;
     }
 
@@ -123,15 +133,43 @@ unsafe extern "system" fn dialog_proc(
         state.render(dialog);
         return 1;
     }
-    if msg == native::PREVIEW_SELECT {
-        if state.preview == lparam as HWND {
+    if msg == canvas::SELECT {
+        if state
+            .preview
+            .as_ref()
+            .is_some_and(|preview| preview.handle() == lparam as HWND)
+        {
             message(dialog, IDC_CONTROLS, LB_SETCURSEL, wparam, 0);
             state.select_control(dialog, wparam);
         }
         return 1;
     }
+    if msg == canvas::COMMIT {
+        if let Some(edit) = state
+            .preview
+            .as_ref()
+            .filter(|preview| preview.handle() == lparam as HWND)
+            .and_then(Canvas::take_edit)
+        {
+            if let Err(error) = state.edit_canvas(dialog, edit) {
+                state.status = error;
+            }
+            state.render(dialog);
+        }
+        return 1;
+    }
 
     let id = wparam as u16 as i32;
+    if id == IDCANCEL {
+        if state.placing {
+            state.placing = false;
+            state.status = "Placement cancelled.".into();
+            state.render(dialog);
+        } else {
+            unsafe { DestroyWindow(dialog) };
+        }
+        return 1;
+    }
     let notification = ((wparam >> 16) & 0xffff) as u32;
     if let Err(error) = state.command(dialog, id, notification) {
         state.status = error;
@@ -140,13 +178,17 @@ unsafe extern "system" fn dialog_proc(
     1
 }
 
+#[derive(Default)]
 struct Designer {
     workspace: Option<Workspace>,
     pending: Option<Pending>,
     proposed: bool,
     form_id: Option<String>,
+    preferred_form: Option<String>,
     control_id: Option<String>,
-    preview: HWND,
+    preview: Option<Canvas>,
+    placing: bool,
+    testing: bool,
     status: String,
 }
 
@@ -162,26 +204,14 @@ struct Pending {
 
 type Result<T> = std::result::Result<T, String>;
 
-impl Default for Designer {
-    fn default() -> Self {
-        Self {
-            workspace: None,
-            pending: None,
-            proposed: false,
-            form_id: None,
-            control_id: None,
-            preview: null_mut(),
-            status: String::new(),
-        }
-    }
-}
-
 impl Designer {
     fn open(&mut self, path: PathBuf) -> Result<()> {
         let store = Store::new(path);
         let project = store.read().map_err(display_error)?;
         self.form_id = project.forms.first().map(|form| form.id.clone());
+        self.preferred_form = self.form_id.clone();
         self.control_id = None;
+        self.testing = false;
         self.workspace = Some(Workspace { store, project });
         self.clear_pending();
         self.status = "Project loaded.".into();
@@ -235,6 +265,7 @@ impl Designer {
     fn clear_pending(&mut self) {
         self.pending = None;
         self.proposed = false;
+        self.placing = false;
     }
 
     fn active_project(&self) -> Option<&Project> {
@@ -293,14 +324,38 @@ impl Designer {
                     .active_project()
                     .and_then(|project| project.forms.get(index))
                     .map(|form| form.id.clone());
+                self.preferred_form = self.form_id.clone();
                 self.control_id = None;
+                self.placing = false;
             }
             (IDC_CONTROLS, LBN_SELCHANGE) => {
                 let index = message(dialog, IDC_CONTROLS, LB_GETCURSEL, 0, 0) as usize;
                 self.select_control(dialog, index);
                 return Ok(());
             }
-            (IDC_ADD, BN_CLICKED) => self.add(dialog)?,
+            (IDC_NEW_FORM, BN_CLICKED) => self.configure_form(dialog, true)?,
+            (IDC_FORM_SETTINGS, BN_CLICKED) => self.configure_form(dialog, false)?,
+            (IDC_DELETE_FORM, BN_CLICKED) => self.delete_form(dialog)?,
+            (IDC_TEST_CONTROLS, BN_CLICKED) => {
+                self.testing =
+                    unsafe { IsDlgButtonChecked(dialog, IDC_TEST_CONTROLS) } == BST_CHECKED;
+                self.status = if self.testing {
+                    "Try the native controls in the canvas. Test input is temporary."
+                } else {
+                    "Drag a control to move it. Use its lower-right handle to resize."
+                }
+                .into();
+            }
+            (IDC_PLACE, BN_CLICKED) => {
+                self.placing = !self.placing;
+                self.status = if self.placing {
+                    "Click the form where the new control should go. Esc cancels."
+                } else {
+                    "Placement cancelled."
+                }
+                .into();
+            }
+            (IDC_ADD, BN_CLICKED) => self.add(dialog, None)?,
             (IDC_REMOVE, BN_CLICKED) => {
                 self.edit(
                     Action::RemoveControl {
@@ -323,10 +378,13 @@ impl Designer {
             .selected_form()
             .and_then(|form| form.controls.get(index))
             .map(|control| control.id.clone());
+        if let Some(preview) = &self.preview {
+            preview.select(self.control_id.as_ref().map(|_| index));
+        }
         self.render_inspector(dialog);
     }
 
-    fn add(&mut self, dialog: HWND) -> Result<()> {
+    fn add(&mut self, dialog: HWND, position: Option<(u16, u16)>) -> Result<()> {
         let form = self.selected_form().ok_or("Select a form.")?;
         let index = message(dialog, IDC_PALETTE, CB_GETCURSEL, 0, 0) as usize;
         let kind = *ControlKind::ALL
@@ -336,13 +394,17 @@ impl Designer {
             .map(|number| format!("control_{number}"))
             .find(|id| form.controls.iter().all(|control| control.id != *id))
             .ok_or("Could not find a free control ID.")?;
-        let height = 14.min(form.height - 4);
-        let y = form
-            .controls
-            .iter()
-            .map(|control| control.bounds.y + control.bounds.height)
-            .max()
-            .unwrap_or(0);
+        let height = 14;
+        let width = 90.min(form.width - 4);
+        let (x, y) = position.unwrap_or_else(|| {
+            let bottom = form
+                .controls
+                .iter()
+                .map(|control| control.bounds.y + control.bounds.height)
+                .max()
+                .unwrap_or(0);
+            (4, bottom + 4)
+        });
         let control = Control {
             id: id.clone(),
             kind,
@@ -353,9 +415,9 @@ impl Designer {
                 kind.label().into()
             },
             bounds: Bounds {
-                x: 4,
-                y: (y + 4).min(form.height - height),
-                width: 90.min(form.width - 4),
+                x: x.min(form.width - width),
+                y: y.min(form.height - height),
+                width,
                 height,
             },
         };
@@ -367,6 +429,102 @@ impl Designer {
             "Add control",
         )?;
         self.control_id = Some(id);
+        self.placing = false;
+        Ok(())
+    }
+
+    fn edit_canvas(&mut self, dialog: HWND, edit: canvas::Edit) -> Result<()> {
+        match edit {
+            canvas::Edit::Place { x, y } => self.add(dialog, Some((x, y))),
+            canvas::Edit::ChangeBounds { index, bounds } => {
+                let form = self.selected_form().ok_or("Select a form.")?;
+                let mut control = form
+                    .controls
+                    .get(index)
+                    .cloned()
+                    .ok_or("Select a control.")?;
+                control.bounds = bounds;
+                let id = control.id.clone();
+                self.edit(
+                    Action::SetControl {
+                        form_id: form.id.clone(),
+                        control,
+                    },
+                    "Set control bounds",
+                )?;
+                self.control_id = Some(id);
+                Ok(())
+            }
+        }
+    }
+
+    fn configure_form(&mut self, dialog: HWND, creating: bool) -> Result<()> {
+        let form = if creating {
+            let project = self
+                .active_project()
+                .ok_or("Open a project to create a form.")?;
+            let (number, id) = (1..=project.forms.len() + 1)
+                .map(|number| (number, format!("form_{number}")))
+                .find(|(_, id)| project.forms.iter().all(|form| form.id != *id))
+                .ok_or("Could not find a free form ID.")?;
+            Form {
+                id,
+                title: format!("Form {number}"),
+                width: 250,
+                height: 150,
+                controls: Vec::new(),
+            }
+        } else {
+            self.selected_form().cloned().ok_or("Select a form.")?
+        };
+        if let Some(form) = edit_form(dialog, form, creating).map_err(|error| error.to_string())? {
+            let id = form.id.clone();
+            if creating {
+                self.edit(Action::AddForm { form }, "Create form")?;
+                self.control_id = None;
+            } else {
+                self.edit(
+                    Action::SetForm {
+                        form_id: form.id,
+                        title: form.title,
+                        width: form.width,
+                        height: form.height,
+                    },
+                    "Update form settings",
+                )?;
+            }
+            self.preferred_form = Some(id);
+            self.placing = false;
+        }
+        Ok(())
+    }
+
+    fn delete_form(&mut self, dialog: HWND) -> Result<()> {
+        let form = self.selected_form().ok_or("Select a form.")?;
+        let prompt = native::wide(&format!(
+            "Delete the form “{}” and its controls?",
+            form.title
+        ));
+        let title = native::wide("Delete form");
+        if unsafe {
+            MessageBoxW(
+                dialog,
+                prompt.as_ptr(),
+                title.as_ptr(),
+                MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2,
+            )
+        } == IDYES
+        {
+            self.edit(
+                Action::RemoveForm {
+                    form_id: form.id.clone(),
+                },
+                "Delete form",
+            )?;
+            self.preferred_form = None;
+            self.control_id = None;
+            self.placing = false;
+        }
         Ok(())
     }
 
@@ -379,21 +537,19 @@ impl Designer {
         control.text = text(dialog, IDC_TEXT);
         let handler = text(dialog, IDC_HANDLER).trim().to_owned();
         control.handler = (!handler.is_empty()).then_some(handler);
-        let number = |id, name| {
-            text(dialog, id)
-                .parse::<u16>()
-                .map_err(|_| format!("Enter a whole number for {name}."))
-        };
         control.bounds = Bounds {
-            x: number(IDC_X, "X")?,
-            y: number(IDC_Y, "Y")?,
-            width: number(IDC_WIDTH, "Width")?,
-            height: number(IDC_HEIGHT, "Height")?,
+            x: number(dialog, IDC_X, "X")?,
+            y: number(dialog, IDC_Y, "Y")?,
+            width: number(dialog, IDC_WIDTH, "Width")?,
+            height: number(dialog, IDC_HEIGHT, "Height")?,
         };
         self.edit(Action::SetControl { form_id, control }, "Update control")
     }
 
     fn edit(&mut self, action: Action, description: &str) -> Result<()> {
+        if self.testing {
+            return Err("Turn off Test controls to edit the form.".into());
+        }
         let workspace = self
             .workspace
             .as_mut()
@@ -466,7 +622,7 @@ impl Designer {
         if let Some(project) = self.active_project() {
             for (index, form) in project.forms.iter().enumerate() {
                 push_string(dialog, IDC_FORM, CB_ADDSTRING, &form.title);
-                if index == 0 || self.form_id.as_ref() == Some(&form.id) {
+                if index == 0 || self.preferred_form.as_ref() == Some(&form.id) {
                     selection = index;
                     form_id = Some(form.id.clone());
                 }
@@ -501,9 +657,42 @@ impl Designer {
             set_text(dialog, IDC_FORM_NAME, "");
         }
         self.control_id = control_id;
-        let editable = loaded && (!reviewing || self.proposed);
-        enable(dialog, IDC_ADD, editable);
-        enable(dialog, IDC_PALETTE, editable);
+        let editable = loaded && !self.testing && (!reviewing || self.proposed);
+        self.placing &= editable;
+        for id in [
+            IDC_ADD,
+            IDC_PLACE,
+            IDC_PALETTE,
+            IDC_NEW_FORM,
+            IDC_FORM_SETTINGS,
+        ] {
+            enable(dialog, id, editable);
+        }
+        enable(
+            dialog,
+            IDC_DELETE_FORM,
+            editable
+                && self
+                    .active_project()
+                    .is_some_and(|project| project.forms.len() > 1),
+        );
+        enable(dialog, IDC_TEST_CONTROLS, loaded);
+        set_text(
+            dialog,
+            IDC_PLACE,
+            if self.placing { "Cancel" } else { "&Place" },
+        );
+        unsafe {
+            CheckDlgButton(
+                dialog,
+                IDC_TEST_CONTROLS,
+                if self.testing {
+                    BST_CHECKED
+                } else {
+                    BST_UNCHECKED
+                },
+            )
+        };
         self.render_inspector(dialog);
         self.render_preview(dialog);
         set_text(dialog, IDC_STATUS, &self.status);
@@ -533,7 +722,8 @@ impl Designer {
 
     fn render_inspector(&self, dialog: HWND) {
         let control = self.selected_control();
-        let editable = control.is_some() && (self.pending.is_none() || self.proposed);
+        let editable =
+            control.is_some() && !self.testing && (self.pending.is_none() || self.proposed);
         for id in [
             IDC_TEXT,
             IDC_X,
@@ -585,22 +775,31 @@ impl Designer {
 
     fn render_preview(&mut self, dialog: HWND) {
         let Some(form) = self.selected_form() else {
-            self.remove_preview();
+            self.preview = None;
             return;
         };
-        match native::create_preview(item(dialog, IDC_PREVIEW), form) {
+        let mode = if self.testing {
+            canvas::Mode::Test
+        } else if self.placing {
+            canvas::Mode::Place
+        } else if self.pending.is_some() && !self.proposed {
+            canvas::Mode::Inspect
+        } else {
+            canvas::Mode::Edit
+        };
+        match Canvas::new(item(dialog, IDC_PREVIEW), form, mode) {
             Ok(preview) => {
-                self.remove_preview();
-                self.preview = preview;
+                let index = form
+                    .controls
+                    .iter()
+                    .position(|control| Some(&control.id) == self.control_id.as_ref());
+                preview.select(index);
+                self.preview = Some(preview);
             }
-            Err(error) => self.status = format!("Could not render the native preview: {error}"),
-        }
-    }
-
-    fn remove_preview(&mut self) {
-        if !self.preview.is_null() {
-            unsafe { DestroyWindow(self.preview) };
-            self.preview = null_mut();
+            Err(error) => {
+                self.preview = None;
+                self.status = format!("Could not render the native preview: {error}");
+            }
         }
     }
 }
@@ -612,6 +811,8 @@ fn display_error(error: radrust_core::Error) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use windows_sys::Win32::Foundation::{POINT, RECT};
+    use windows_sys::Win32::Graphics::Gdi::MapWindowPoints;
 
     #[test]
     fn native_designer_reviews_a_proposal_and_saves_manual_edits() {
@@ -660,7 +861,7 @@ mod tests {
             .unwrap();
         state.borrow_mut().render(dialog);
         assert_eq!(message(dialog, IDC_CONTROLS, LB_GETCOUNT, 0, 0), 1);
-        let preview = state.borrow().preview;
+        let preview = canvas_handle(&state);
         let button = item(preview, 1000);
         assert!(!button.is_null());
         let mut class = [0; 32];
@@ -679,18 +880,18 @@ mod tests {
 
         state.borrow_mut().load_proposal(proposal_path).unwrap();
         state.borrow_mut().render(dialog);
-        let button = item(state.borrow().preview, 1000);
+        let button = item(canvas_handle(&state), 1000);
         unsafe { SendMessageW(button, WM_LBUTTONDOWN, 0, 0) };
         set_text(dialog, IDC_TEXT, "Generate report");
         command(IDC_UPDATE, BN_CLICKED);
-        assert_eq!(text(state.borrow().preview, 1000), "Generate report");
+        assert_eq!(text(canvas_handle(&state), 1000), "Generate report");
         assert_eq!(store.read().unwrap(), project);
         command(IDC_ACCEPT, BN_CLICKED);
         assert_eq!(
             store.read().unwrap().forms[0].controls[0].text,
             "Generate report"
         );
-        let button = item(state.borrow().preview, 1000);
+        let button = item(canvas_handle(&state), 1000);
         unsafe { SendMessageW(button, WM_LBUTTONDOWN, 0, 0) };
         assert_eq!(text(dialog, IDC_CONTROL_ID), "report");
         set_text(dialog, IDC_TEXT, "Create report");
@@ -703,7 +904,136 @@ mod tests {
             saved.forms[0].controls[0].handler.as_deref(),
             Some("report::create")
         );
-        assert_eq!(text(state.borrow().preview, 1000), "Create report");
+        assert_eq!(text(canvas_handle(&state), 1000), "Create report");
         unsafe { DestroyWindow(dialog) };
+    }
+
+    fn canvas_handle(state: &RefCell<Designer>) -> HWND {
+        state.borrow().preview.as_ref().unwrap().handle()
+    }
+
+    #[test]
+    fn canvas_gestures_save_bounds_and_test_controls_without_mutating_the_form() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("canvas.radform.json");
+        let store = Store::new(&path);
+        store.initialize(&Project::new("Canvas".into())).unwrap();
+        let state = RefCell::new(Designer::default());
+        state.borrow_mut().open(path).unwrap();
+        let dialog = create_window(&state).unwrap();
+        let click = |id| unsafe { SendMessageW(dialog, WM_COMMAND, id as usize, 0) };
+        message(dialog, IDC_PALETTE, CB_SETCURSEL, 3, 0);
+        click(IDC_PLACE);
+        let canvas = canvas_handle(&state);
+        let place = pixels(canvas, 20, 25);
+        unsafe { SendMessageW(canvas, WM_LBUTTONDOWN, 1, mouse_parameters(place)) };
+        assert!(store.read().unwrap().forms[0].controls.is_empty());
+        dispatch_canvas_edit(dialog);
+        let added = store.read().unwrap().forms[0].controls[0].clone();
+        assert_eq!(added.kind, ControlKind::Checkbox);
+        assert_eq!((added.bounds.x, added.bounds.y), (20, 25));
+
+        let press = pixels(canvas_handle(&state), 25, 30);
+        let release = pixels(canvas_handle(&state), 45, 50);
+        drag_control(&state, press, release);
+        assert_eq!(store.read().unwrap().forms[0].controls[0], added);
+        dispatch_canvas_edit(dialog);
+        let moved = store.read().unwrap().forms[0].controls[0].clone();
+        assert_eq!((moved.bounds.x, moved.bounds.y), (40, 45));
+        assert_eq!((moved.bounds.width, moved.bounds.height), (90, 14));
+
+        let canvas = canvas_handle(&state);
+        let corner = pixels(canvas, 130, 59);
+        let delta = pixels(canvas, 12, 8);
+        drag_control(
+            &state,
+            POINT {
+                x: corner.x - 4,
+                y: corner.y - 4,
+            },
+            POINT {
+                x: corner.x + delta.x - 4,
+                y: corner.y + delta.y - 4,
+            },
+        );
+        dispatch_canvas_edit(dialog);
+        let designed = store.read().unwrap();
+        assert_eq!(
+            designed.forms[0].controls[0].bounds,
+            Bounds {
+                x: 40,
+                y: 45,
+                width: 102,
+                height: 22
+            }
+        );
+
+        unsafe { CheckDlgButton(dialog, IDC_TEST_CONTROLS, BST_CHECKED) };
+        click(IDC_TEST_CONTROLS);
+        let canvas = canvas_handle(&state);
+        let checkbox = item(canvas, 1000);
+        unsafe { SendMessageW(checkbox, BM_CLICK, 0, 0) };
+        assert_eq!(
+            message(canvas, 1000, BM_GETCHECK, 0, 0),
+            BST_CHECKED as isize
+        );
+        assert_eq!(store.read().unwrap(), designed);
+        unsafe { CheckDlgButton(dialog, IDC_TEST_CONTROLS, BST_UNCHECKED) };
+        click(IDC_TEST_CONTROLS);
+        assert_eq!(
+            message(canvas_handle(&state), 1000, BM_GETCHECK, 0, 0),
+            BST_UNCHECKED as isize
+        );
+        unsafe { DestroyWindow(dialog) };
+    }
+
+    fn pixels(dialog: HWND, x: i32, y: i32) -> POINT {
+        let mut rectangle = RECT {
+            left: x,
+            top: y,
+            right: 0,
+            bottom: 0,
+        };
+        assert_ne!(unsafe { MapDialogRect(dialog, &mut rectangle) }, 0);
+        POINT {
+            x: rectangle.left,
+            y: rectangle.top,
+        }
+    }
+
+    fn mouse_parameters(point: POINT) -> isize {
+        (u32::from(point.x as u16) | (u32::from(point.y as u16) << 16)) as isize
+    }
+
+    fn drag_control(state: &RefCell<Designer>, press: POINT, release: POINT) {
+        let canvas = canvas_handle(state);
+        let control = item(canvas, 1000);
+        for (msg, mut point, buttons) in [
+            (WM_LBUTTONDOWN, press, 1),
+            (WM_MOUSEMOVE, release, 1),
+            (WM_LBUTTONUP, release, 0),
+        ] {
+            unsafe {
+                MapWindowPoints(canvas, control, &mut point, 1);
+                SendMessageW(control, msg, buttons, mouse_parameters(point));
+            }
+        }
+    }
+
+    fn dispatch_canvas_edit(dialog: HWND) {
+        let mut event = MSG::default();
+        unsafe {
+            assert_ne!(
+                PeekMessageW(
+                    &mut event,
+                    dialog,
+                    canvas::COMMIT,
+                    canvas::COMMIT,
+                    PM_REMOVE
+                ),
+                0
+            );
+            DispatchMessageW(&event);
+        }
     }
 }

@@ -1,7 +1,11 @@
 #![cfg_attr(all(windows, not(test)), windows_subsystem = "windows")]
 
 #[cfg(windows)]
+mod canvas;
+#[cfg(windows)]
 mod designer;
+#[cfg(windows)]
+mod form_dialog;
 #[cfg(windows)]
 mod native;
 

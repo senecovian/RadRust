@@ -4,6 +4,7 @@ use std::path::PathBuf;
 fn main() -> io::Result<()> {
     println!("cargo:rerun-if-changed=resources/designer.rc");
     println!("cargo:rerun-if-changed=resources/ids.h");
+    println!("cargo:rerun-if-changed=resources/designer.manifest");
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("windows") {
         return Ok(());
     }

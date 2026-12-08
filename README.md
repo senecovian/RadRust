@@ -4,7 +4,7 @@
 
 RadRust is designed to cover the full desktop development workflow. Design forms, wire their events to Rust, edit and debug the application, and build packages for the selected widgetsets. The same form and Rust handlers work with the shared control API. The required desktop targets are Win32 and Qt Widgets on Windows, GTK 4 and Qt Widgets on Linux, and AppKit and Qt Widgets on macOS.
 
-**Status:** In development. The working build includes a resource-based Windows designer, native control previews, and a standalone CLI for inspecting forms, reviewing and applying proposals, and exporting Win32 resources.
+**Status:** In development. The working build includes a resource-based Windows form designer with a direct-manipulation canvas, plus a standalone CLI for inspecting forms, reviewing and applying proposals, and exporting Win32 resources.
 
 ## Try the designer
 
@@ -16,9 +16,11 @@ Copy-Item examples/support-request.radform.json $demo
 cargo run --locked -p radrust-designer -- $demo
 ```
 
-Use **Open proposal** to load `examples/support-request.proposal.json`. **Current** and **Proposed** switch the native preview, and the control list marks additions, changes, and removals. Click a control in the preview or select it in the list to inspect its text, bounds, and handler binding. Use **Update**, **Add**, and **Remove** in the **Proposed** view to revise the agent's work before saving. **Accept** saves the edited proposal. **Reject** discards the entire review. Outside review, manual edits save directly to the project file.
+Use the buttons below the form selector to create a form, edit its title and dimensions, or delete it. Choose a control from the palette, press **Place**, then click the canvas. Drag a control to move it. Select it and drag its lower-right handle to resize it. The inspector lets you set exact bounds, text, and handler names. **Test controls** switches the canvas to native interaction with temporary input.
 
-The current form editor supports labels, inputs, buttons, and checkboxes at fixed positions. Handler names are stored as metadata. The complete requirements below also cover responsive layout, additional widgetsets, and the Cargo editor, build, and debug workflows.
+Use **Open proposal** to load `examples/support-request.proposal.json`. **Current** and **Proposed** switch the canvas between versions, and the control list marks additions, changes, and removals. Use the same canvas and inspector tools to revise the **Proposed** form before accepting. **Accept** saves your edits with the proposal. **Reject** discards the review. Outside review, manual edits save directly to the project file.
+
+This build supports labels, text inputs, buttons, and checkboxes with absolute bounds. The inspector can edit controls beyond the visible canvas. Handler names are stored as metadata. The complete requirements below also cover responsive layout, additional widgetsets, and the Cargo editor, build, and debug workflows.
 
 ## Use the CLI with an agent
 
