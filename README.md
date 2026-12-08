@@ -1,26 +1,19 @@
 # RadRust
 
-**A Lazarus-style visual RAD IDE and native widgetset library for Rust desktop apps.**
+**A Lazarus-style RAD IDE, native widgetset library, and complete CLI for Rust desktop apps.**
 
-Design a form once, connect its events to Rust functions, and build it with the widgetset you choose. Like Lazarus, RadRust will define a common set of desktop controls and map them to the selected toolkit. A Windows build can use Win32 controls or Qt Widgets. A cross-platform project can keep one form and event model and choose Qt across supported desktops or use each platform's widgetset as support lands.
+RadRust is designed to cover the full desktop development workflow. Design forms, wire their events to Rust, edit and debug the application, and build packages for the selected widgetsets. The same form and Rust handlers work with the shared control API. The required desktop targets are Win32 and Qt Widgets on Windows, GTK 4 and Qt Widgets on Linux, and AppKit and Qt Widgets on macOS.
 
-**Status:** Project planning. The first proof will build the same form with Win32 and Qt 6 Widgets on Windows x64. Linux with Qt and GTK 4, and macOS with Qt and AppKit, are planned targets subject to build and runtime testing.
+**Status:** Requirements and design. This repository documents the complete implementation required for release.
 
-## The first app
+## Product requirements
 
-1. Create a Cargo project from the desktop app template and open its first form.
-2. Drag a text input and button into a layout. Edit their labels and spacing in the property inspector and preview the result at different window sizes.
-3. Open the button's event in the Rust editor and write a handler. Run the same Cargo project with Win32 and Qt Widgets. A click updates a status message using the input value in both builds.
-4. Ask a configured agent to add input validation. Review the proposed form and Rust changes, apply them together, and run the test again.
-
-## What we plan to build
-
-| Area | First milestone |
+| Area | Required capability |
 | --- | --- |
-| Visual forms | Component palette, layout canvas, object tree, property and event inspector, undo and redo |
-| Portable controls | A shared form format and typed control, layout, and event API for the controls both widgetsets support |
-| Native widgetsets | Win32 resource scripts and Qt Widgets `.ui` files generated from the same form, with room for toolkit-specific extensions |
-| Rust tooling | Cargo workspace detection, widgetset selection, check and run controls, clickable diagnostics, and handoff to an existing editor |
-| Agent integration | One opt-in Agent Client Protocol session with form context, reviewable changes, and explicit approval for command execution |
+| Visual design | Multiple forms, component palette, layout canvas, object tree, property and event inspectors, reusable controls, assets, native previews, undo, and redo |
+| Portable and native controls | A stable common form, layout, and event API, with toolkit-specific resources, capability checks, and explicit widgetset extensions |
+| Rust development | Integrated Rust editor and debugger, Cargo workspace and target management, diagnostics, check, build, run, test, export, and packaging |
+| Full CLI | Every project operation is available to humans, AI agents, and CI from a standalone terminal interface with non-interactive commands, versioned JSON, and documented exit codes |
+| Agent integration | Any terminal-capable agent can use the CLI. The IDE also supports configured ACP agents with form context and reviewable changes |
 
-The [technical plan](docs/architecture.md) describes the portable API, resource formats, toolkit bindings, and preview strategy. The [roadmap](docs/roadmap.md) defines when a widgetset can be called supported.
+Read the [requirements](docs/requirements.md) for CLI parity and release scope, the [technical plan](docs/architecture.md) for implementation choices, and the [roadmap](docs/roadmap.md) for delivery and verification.

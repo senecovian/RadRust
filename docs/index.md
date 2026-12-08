@@ -1,18 +1,19 @@
 ---
 title: RadRust
-description: Design Rust desktop forms once and build them with Win32, Qt Widgets, or other native widgetsets.
+description: A visual Rust desktop IDE with native widgetsets and a complete CLI for developers, AI agents, and CI.
 ---
 
-# A visual RAD IDE for Rust
+# A visual RAD IDE and CLI for Rust
 
-RadRust brings the Lazarus form designer and widgetset model to Rust desktop development. Arrange controls on a canvas, set properties in an inspector, and wire events to Rust functions. Choose a widgetset at build time. The planned portable controls work through the same form and event API, whether the app runs with Win32 controls or Qt Widgets. AI assistance is optional and proposes changes you can inspect before applying.
+RadRust brings the Lazarus form designer and widgetset model to Rust desktop development. The required product covers visual design, Rust editing and debugging, native preview, testing, and packaging. Applications can use a portable control API with Win32, GTK 4, or AppKit, or select Qt Widgets as a shared toolkit across Windows, Linux, and macOS.
 
-## The first milestone
+## Full CLI access
 
-Build a small Windows desktop app with a text field, button, and status line. Drag the controls into a resizable layout, preview each widgetset, and connect the button to a single Rust handler. Build the project separately for Win32 and Qt 6 Widgets. Then ask an agent to add validation and review the form and code changes together.
+Every project operation must also work from the command line. An AI agent or CI job must be able to create a project, inspect and edit its form tree, wire Rust handlers, preview and validate the changes, and build, debug, test, and package the application without opening the IDE. The CLI will provide versioned JSON, discoverable schemas, and batch edits with review and rollback.
 
-RadRust is in the planning stage. Qt 6 Widgets is the proposed shared toolkit across Windows, Linux, and macOS. GTK 4 on Linux and AppKit on macOS are planned additional widgetsets. Exported apps will use standard Cargo workspaces and toolkit-specific UI resources where supported.
+RadRust is in the requirements and design stage. Release acceptance requires working implementations of the visual IDE, CLI, controls library, declared widgetsets, and agent integration.
 
-- [Technical plan](architecture.md) covers the UI toolkits, form format, rendering, Cargo integration, and agent protocol.
-- [Development roadmap](roadmap.md) describes the prototype, first release gates, and decisions to validate.
+- [Requirements](requirements.md) define the complete product and CLI contract.
+- [Technical plan](architecture.md) covers widgetsets, form resources, rendering, Rust tooling, and agent integration.
+- [Development roadmap](roadmap.md) describes the work and release acceptance criteria.
 - [GitHub repository](https://github.com/senecovian/RadRust) contains the project documentation.
