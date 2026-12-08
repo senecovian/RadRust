@@ -1,37 +1,38 @@
 ---
 title: RadRust development roadmap
-description: Milestones for the designer, Cargo workflow, and optional AI agents.
+description: Milestones for the portable controls, native widgetsets, Rust workflow, and optional AI agents.
 ---
 
 # Development roadmap
 
 ## First release target
 
-A Windows desktop developer can design a small utility window, wire a button to Rust, close RadRust, and run the app from a normal Cargo checkout. With a configured agent, the developer can review one change that touches the form and the Rust handler, apply it, and verify the result.
+A Windows desktop developer can design one utility form, wire one set of Rust handlers, and build it with either Win32 or Qt 6 Widgets from the same Cargo checkout. The sample must use real controls from each widgetset. With a configured agent, the developer can review a proposed form and handler change and verify it on both widgetsets.
 
 | Milestone | Work | Acceptance evidence |
 | --- | --- | --- |
-| **0. Compare and prototype** | Compare upstream Slint design tooling and Ruxel Studio against the reference app. Try a Slint shell with a small canvas, interpreter preview, and a call into Rust. Check Windows packaging and dependency terms. | Record the time and friction from an empty project to the same working form in each tool. Capture a working resize and event demo. Decide whether to reuse upstream design tooling, ship a standalone shell, or use an editor extension. |
-| **1. Save and render a form** | Define the first schema, widget registry, commands, history, file storage, and Slint generator. Build a single-form canvas, palette, tree, and inspector. | A saved form opens with the same component IDs and hierarchy. A move, a property edit, and an event binding survive a save and reload. Undo restores the previous state. Regenerating the same form produces identical files. Preview and exported display are compared across window sizes and DPI settings. |
-| **2. Complete the Rust workflow** | Ship one desktop template. Add event wiring, open-in-editor, package and target selection, Cargo checks, the run command, and diagnostics. | A new user builds the reference form from scratch. Clicking its button updates the status message through a Rust handler. The app builds and runs from a terminal outside RadRust. A compiler error opens the correct file and location. Regeneration preserves edited Rust handlers. |
-| **3. Add a reviewable agent** | Connect ACP v1, stream progress, support cancellation, review form commands and Rust changes, and validate agent isolation on Windows. | A fake agent and one real adapter propose input validation. The developer can inspect and accept or reject the batch. Rejected changes leave the working tree clean. A stale proposal or malformed action is rejected with a clear message. Tests verify process access, file boundaries, and permission prompts before enabling the real adapter. |
-| **4. Package a preview release** | Add setup guidance, a Windows release package, a sample project, and regression tests around the release workflow. | On a clean Windows x64 test machine, install RadRust and follow the sample from a blank project to an exported app using the documented prerequisites. Share results for keyboard navigation, resizing, high DPI, invalid forms, and switching between workspaces. |
+| **0. Prove two widgetsets** | Define the smallest shared API that can show a window, edit text, activate a button, and update a label. Generate one Win32 `.rc` dialog and one Qt Widgets `.ui` resource from the same form. Check the `native-gui` reuse option and Qt packaging. | From one Cargo workspace on Windows x64, both binaries render their own toolkit controls and call the same Rust handler. Build and run the Win32 binary on a machine without Qt. Verify resize and tab order in both windows. |
+| **1. Build the visual designer** | Create the schema, capability registry, native preview helpers, and Qt Widgets shell. Add the canvas, palette, object tree, inspector, and undo. | A saved form reopens with the same IDs and event bindings. The active widgetset preview uses the same native controls as the exported build. An unsupported property points to the specific control and affected target. Regeneration produces identical files. |
+| **2. Complete the Rust workflow** | Ship one desktop template with Win32 and Qt binary packages. Add event wiring, editor handoff, target selection, Cargo output, and diagnostics. | A developer can build the sample from scratch, switch widgetsets, close RadRust, and build both binaries from a terminal. Regeneration preserves edited Rust handlers, and a compiler error opens the correct file and location. |
+| **3. Add a reviewable agent** | Connect ACP v1, stream progress, support cancellation, and review form commands and Rust changes. Validate agent isolation on Windows. | A fake agent and one real adapter propose input validation. The same change passes both widgetset checks. Rejecting changes leaves the working tree clean. Stale or invalid proposals produce a clear diagnostic. Validate process access, file boundaries, and permission prompts before enabling the real adapter. |
+| **4. Package a Windows preview** | Publish the sample, setup guidance, a Windows IDE package, and the first widgetset support matrix. | On clean Windows x64 test machines, follow the sample with the documented prerequisites, then verify both packaged apps, including Qt runtime deployment. Record keyboard, accessibility, resizing, DPI, and localization smoke test results. |
+| **5. Extend desktop coverage** | Build the Qt target separately for Linux and macOS. Add GTK 4 and AppKit targets using the same form contract. Start with one tested configuration for each. | The unchanged sample form and Rust handlers build and pass the shared behavior tests on each added widgetset. Verify packaging on the target OS before listing the combination as supported. |
 
 ## Decisions to validate before committing to the stack
 
 | Decision | Evidence needed |
 | --- | --- |
-| **Build, integrate, or contribute upstream** | Compare Slint's current design mode, its announced Visual Editor, and Ruxel Studio. Check their public integration points and maintenance activity. Reassess the standalone IDE if an extension can deliver the same reference workflow with less work. |
-| **Preview parity and embedding** | Confirm stable APIs can render the chosen form and align selection markers without relying on Slint's internal crates. Compare text metrics, theme, resize, DPI, and focus order against a compiled export. Evaluate a separate preview window before replacing the renderer. |
-| **Licensing and distribution** | Decide the repo and template licenses when prototype dependencies are known. Compare Slint's GPL, royalty-free with attribution, and paid terms for both the IDE and sample exports. Confirm requirements for the actual interpreter and any upstream editor code that would be redistributed. [Slint license options](https://github.com/slint-ui/slint#license) |
+| **Portable contract** | Share the same core schema and Rust handler across the Win32 and Qt smoke tests. Check tab order, label associations, user events, programmatic updates, minimum layout sizes, and resizing. Add controls only as each supported widgetset can meet the behavior contract. |
+| **Preview parity** | Compare native preview and compiled resources for each widgetset. Check long translated labels, platform font metrics, resize, DPI changes, and keyboard focus order. Prefer native preview helpers when in-process embedding creates event loop or DPI conflicts. |
+| **Build and dependency choices** | Confirm Qt SDK and compiler compatibility, resource tooling, and package size. Decide the repo and template licenses with the actual Qt modules and plugins used in the IDE and exported apps. Document each backend's build and distribution prerequisites. [Qt licensing](https://doc.qt.io/qt-6/licensing.html) |
 | **Safety of builds and agents** | Confirm explicit user actions for builds in a newly opened workspace. Verify cancellation of child processes, that an agent cannot edit the source tree before approval, and that retries after interrupted writes cannot corrupt a form. |
 
 ## Later releases
 
 - Multiple forms, dialogs, asset management, custom controls, and reusable layouts.
 - Integrated Rust editor and debugger if external editor handoff limits the workflow in practice.
-- Linux and macOS release testing, packaging, and accessibility verification.
+- Additional OS and CPU combinations after the portable sample passes on the target platform.
 - Additional ACP adapters and optional MCP form tools after the user review flow is proven.
-- Imports or a second form backend only after a concrete use case exposes the limits of the first exporter.
+- Native resource import and additional widgetsets once there is a concrete project to test.
 
 [Project home](index.md) · [Technical plan](architecture.md)
