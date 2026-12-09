@@ -1,19 +1,20 @@
 ---
 title: RadRust
-description: Rust development in Visual Studio
+description: Visual RAD for cross-platform Rust desktop apps
 ---
 
-RadRust is a planned Visual Studio 2026 extension for developers who want to start a Rust project without assembling the toolchain by hand. It brings upstream Rust and Cargo into the Visual Studio editor, debugger, and project workflow.
+RadRust is a planned Visual Studio 2026 extension for building native Rust desktop applications in the style of Lazarus. Use a component palette, form canvas, object tree, and properties and events inspector. Arrange controls visually, bind them to Rust handlers, and build the same application for Windows, Linux, and macOS.
 
-## What the first release aims to do
+## One form, real toolkit controls
 
-- **Create a project.** Choose **New Rust Project**, select a binary or library, and open the resulting Cargo project directly in Visual Studio.
-- **Set up Rust in one flow.** RadRust detects your installed tools and offers to download what is missing. If the Windows linker or SDK needs to be added, Visual Studio Installer handles that step and RadRust resumes setup afterward.
-- **Open a workspace you already have.** Use Visual Studio's folder view. RadRust reads the Cargo workspace, respects its selected toolchain, and lets you pick a package and target.
-- **Stay inside the IDE.** Get completion, navigation, and diagnostics from rust-analyzer. Build, run, test, format, and lint with Cargo tools. The native debugging milestone adds breakpoints and stepping for Windows executables built with the MSVC Rust target.
+The shared form covers windows, dialogs, labels, buttons, inputs, selection controls, and responsive layouts. The selected widgetset supplies the controls, so fonts, focus, keyboard behavior, and appearance follow that toolkit. Use Win32 on Windows, GTK 4 on Linux, and AppKit on macOS, or choose Qt 6 Widgets for all three systems. The designer checks portability against the targets you select and offers toolkit-specific features when available.
 
-## What comes after the Cargo workflow
+For example, design a preferences dialog with a text field, a checkbox, and a Save button. The same form file and Rust Save handler drive a Win32 dialog resource, a GTK Builder form, an AppKit interface resource, and a Qt Designer form. Preview each version with its toolkit and check how it behaves as the window resizes.
 
-The desktop milestone adds a project template and a designer with a control palette, layout canvas, and property inspector. Forms live in editable declarative files next to the Rust code, so developers and AI agents can propose changes as normal source diffs.
+## From a new form to a running app
 
-RadRust is in planning. Read the [technical plan](architecture.html) and [release roadmap](roadmap.html).
+Choose **New Rust Desktop App**, select target profiles, and let RadRust set up missing upstream Rust and toolkit dependencies. Design and debug on Windows inside Visual Studio. Build, preview, and package Linux and macOS targets on compatible runners. The exported projects use Cargo and the selected toolkit's usual build tools.
+
+Form changes are text diffs. The same command-line operations used in CI let AI agents inspect a form, propose edits, and validate them before a developer applies the diff.
+
+RadRust is in planning. Read the [product requirements](requirements.md), [technical plan](architecture.md), [widgetset plan](widgetsets.md), and [release roadmap](roadmap.md).

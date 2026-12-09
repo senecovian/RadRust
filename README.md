@@ -1,12 +1,12 @@
 # RadRust
 
-RadRust is a planned Visual Studio 2026 extension for Rust on Windows. Create a Cargo project or open an existing workspace, install missing prerequisites from inside Visual Studio, and use the IDE to edit, build, run, test, and debug it.
+RadRust is a planned **Lazarus-style visual RAD extension for Rust** in Visual Studio 2026. Design a form once, wire its events to Rust, and build it with the GUI toolkit chosen for each desktop target. The designer runs in Visual Studio on Windows. The applications target Windows, Linux, and macOS.
 
-RadRust uses upstream Rust. Rustup manages the compiler, Cargo, and toolchain components. Rust-analyzer provides editing features. Visual Studio supplies the editor, diagnostics UI, and native debugger. Rust's Windows MSVC target uses Microsoft's C++ linker and Windows SDK. [Rust on Windows](https://github.com/rust-lang/rustup/blob/main/doc/user-guide/src/installation/windows-msvc.md)
+The first widgetsets are **Win32**, **GTK 4**, **AppKit**, and **Qt 6 Widgets**. A shared set of controls, layouts, and events maps to real toolkit controls. A project can use a platform widgetset on each OS or use Qt Widgets across all three. Toolkit-specific controls are available when the selected targets support them. [Lazarus widgetsets](https://lazarus-ccr.sourceforge.io/docs/lcl/lclplatformdef/lclplatformdirnames.html) · [Qt supported platforms](https://doc.qt.io/qt-6/supported-platforms.html)
 
-The first release focuses on everyday Cargo development and a first-run setup that reuses the tools already installed. A later milestone adds a declarative desktop form designer and lets agents propose changes as ordinary source diffs.
+RadRust will guide setup for upstream Rust and the selected toolkit, open ordinary Cargo workspaces, and generate toolkit resources such as Win32 dialogs and Qt Designer forms. Form files and typed Rust handlers stay in source control. The designer and command line share the same validation, generation, and preview workflows so developers, CI, and AI agents can work from the same project files.
 
-The repository currently contains the project plan. Read the [project overview](docs/index.md), [technical plan](docs/architecture.md), and [release roadmap](docs/roadmap.md).
+The repository currently contains the project plan. Read the [project overview](docs/index.md), [product requirements](docs/requirements.md), [technical plan](docs/architecture.md), [widgetset plan](docs/widgetsets.md), and [release roadmap](docs/roadmap.md).
 
 ## GitHub Pages
 
