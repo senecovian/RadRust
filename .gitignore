@@ -1,2 +1,6 @@
-/target/
-*.radform.json.lock
+.vs/
+[Bb]in/
+[Oo]bj/
+*.user
+/docs/.jekyll-cache/
+/docs/_site/

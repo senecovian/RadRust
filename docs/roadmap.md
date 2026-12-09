@@ -1,33 +1,23 @@
 ---
-title: RadRust development roadmap
-description: Delivery work and release acceptance for the complete RadRust IDE, CLI, and native widgetsets.
+title: RadRust release roadmap
+description: Implementation order and release checks
 ---
 
-# Development roadmap
+Start with the path from an existing Visual Studio installation to a working Rust binary. Each milestone has an exit criterion that can be demonstrated in the IDE.
 
-## Delivery plan
-
-The [product requirements](requirements.md) define the release scope. Complete the linked IDE and CLI workflows together so capabilities can be exercised by developers, agents, and automated tests throughout implementation.
-
-| Workstream | Implementation | Acceptance evidence |
+| Milestone | Build | Exit criterion |
 | --- | --- | --- |
-| **Project core and CLI** | Define the form schema, stable IDs, typed commands, resource generation, transaction history, and versioned CLI contract. Implement discovery, non-interactive arguments and input, structured errors, review, undo, and redo. | Automated callers can create a multi-form project and apply a reviewed batch in separate CLI invocations. Schema discovery, exit codes, conflict handling, cancellation, and interrupted-write recovery are covered by tests. |
-| **Widgetset adapters** | Implement Win32, Qt 6 Widgets, GTK 4, and AppKit. Supply native resource generation, event mapping, preview helpers, and target deployment. Verify Qt on each required OS. | The same portable project generates native resources and uses the same Rust handlers throughout the declared matrix. The Win32 package builds and runs without a Qt installation. Every required combination passes layout, focus, event, and packaging tests. |
-| **Visual designer and CLI parity** | Deliver the resource-based IDE shell, canvas, palette, object tree, inspectors, multi-form and reusable controls, assets, native previews, and history. Pair each project operation with a CLI equivalent. | Automated parity tests compare saved forms, handler bindings, preview data, generated resources, and revision history across interfaces. Invalid edits identify the offending control and target in both. |
-| **Rust development and distribution** | Implement Cargo workspace and target management, Rust editing and language services, debug adapters, test execution, packaging, and export. Expose project and debug operations through the CLI. | IDE and CLI workflows can modify Rust logic, diagnose an error, inspect a breakpoint, run tests, and produce installable or runnable application artifacts. Exported Cargo projects build independently. |
-| **Agent integration** | Support direct terminal agents and hosted ACP sessions. Provide schema and capability discovery, streamed results, proposal review, explicit authorization, and cancellation through the CLI as well as the IDE. | A real configured agent uses CLI output to inspect, edit, preview, test, and package a project from a clean checkout without opening the IDE. Hosted sessions verify review, rejection, recovery, and access boundaries. |
+| 0. Verify the host APIs | Create a minimal VSIX in the Visual Studio experimental instance. Connect an installed rust-analyzer to an existing Cargo workspace and launch a Cargo-built program through the native debugger. | Completion and go-to-definition work on Rust code. A breakpoint in `main.rs` binds and stepping works. Record which SDK APIs and any in-process adapter are needed. |
+| 1. First project and setup | Add the setup pane and **New Rust Project** command. Detect installed tools, download missing Rust components, resume after Visual Studio Installer, and open the generated project. | On an x64 Windows VM with only base Visual Studio installed, complete setup from RadRust, create a binary, and run it without a terminal. On a machine with a working toolchain, the same flow skips downloads. |
+| 2. Daily Cargo workflow | Add workspace and target selection, rust-analyzer lifecycle, check, build, run, test, format, Clippy, and output. Wire native debug to the verified launch API. | An existing multi-package workspace opens directly. A selected binary runs and debugs, its tests run, a compiler error is navigable, and canceling a build cleans up its processes. |
+| 3. Preview and release | Package the VSIX, document the support matrix, and test the installer and project workflow across supported Visual Studio editions. Ship a GitHub preview before Marketplace submission. | Setup survives offline or proxy failure, restart, and retry. A pinned workspace keeps its toolchain and a fresh clone only runs project tooling after trust. Upgrade and uninstall preserve existing Rust tools. |
+| 4. Desktop RAD pilot | Add a Slint template and preview. Add a layout canvas, palette, inspector, and undo for the supported form subset after proving the round trip. Document the same workflow for terminal-based agents. | A developer creates a responsive form in Visual Studio, wires a Rust callback, and builds it with Cargo. A hand edit or agent proposal is visible in an ordinary diff and survives a designer round trip. |
 
-## Architecture validation
+## Release checks
 
-| Decision | Evidence needed |
-| --- | --- |
-| **Portable control behavior** | Compare tab order, label associations, user events, programmatic updates, minimum layout sizes, and resizing across required widgetsets. Cover target-specific controls with capability and validation tests. |
-| **Preview parity** | Compare native preview and compiled resources for each widgetset. Check long translated labels, platform font metrics, resize, DPI changes, and keyboard focus order. Prefer native preview helpers when in-process embedding creates event loop or DPI conflicts. |
-| **Build and dependency choices** | Confirm Qt SDK and compiler compatibility, resource tooling, and package size. Decide the repo and template licenses with the actual Qt modules and plugins used in the IDE and exported apps. Document each backend's build and distribution prerequisites. [Qt licensing](https://doc.qt.io/qt-6/licensing.html) |
-| **CLI reliability** | Run without an IDE process or interactive input. Test structured output with noisy child processes, predictable nonzero exit codes, concurrent edits, timeouts, and recovery after interruption. |
+- Run the setup matrix with no Rust or C++ tools, a complete install, and a partial install. Test pending reboot, failed elevation, and simultaneous setup requests from two Visual Studio instances.
+- Exercise a stable workspace and one pinned to a different toolchain. Check paths with spaces and non-ASCII characters, multiple binary targets, and a workspace with a custom Cargo target directory.
+- Verify diagnostics and native debug with a breakpoint, source stepping, arguments, working directory, and a normal stop. Record which Rust types Visual Studio can inspect.
+- Verify the onboarding pane with keyboard navigation, light and dark themes, high DPI, and a narrow tool window. Conditional rows collapse with their labels and controls.
 
-## Release acceptance
-
-Verify every required capability on clean Windows, Linux, and macOS systems using the documented prerequisites and exact support matrix. Run both a visual end-to-end workflow and a standalone CLI workflow against a multi-form project with assets, events, and reusable controls. Require evidence for each widgetset, integrated Rust editing and debugging, packaging, real agent usage, and GUI–CLI equivalence. Publish the requirements matrix and verification results with the complete product.
-
-[Project home](index.md) · [Requirements](requirements.md) · [Technical plan](architecture.md)
+Start Window placement, native Test Explorer integration, ARM64, and mixed Rust/C++ solution integration each need their own compatibility check after the desktop x64 Cargo experience is proven.
