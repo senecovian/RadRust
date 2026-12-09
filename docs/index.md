@@ -3,7 +3,7 @@ title: RadRust
 description: Visual RAD for cross-platform Rust desktop apps
 ---
 
-RadRust is a planned Visual Studio 2026 extension for building native Rust desktop applications in the style of Lazarus. Use a component palette, form canvas, object tree, and properties and events inspector. Arrange controls visually, bind them to Rust handlers, and build the same application for Windows, Linux, and macOS.
+RadRust is a Delphi-style visual RAD project for RustRover. Design forms and inspect their controls and event bindings alongside Rust source. The project follows Lazarus's widgetset model for building native Windows, Linux, and macOS apps from the same form files.
 
 ## One form, real toolkit controls
 
@@ -13,8 +13,8 @@ For example, design a preferences dialog with a text field, a checkbox, and a Sa
 
 ## From a new form to a running app
 
-Choose **New Rust Desktop App**, select target profiles, and let RadRust set up missing upstream Rust and toolkit dependencies. Design and debug on Windows inside Visual Studio. Build, preview, and package Linux and macOS targets on compatible runners. The exported projects use Cargo and the selected toolkit's usual build tools.
+The complete workflow starts with a **New Rust Desktop App** template that guides setup for Rust and the selected widgetsets. Develop and debug in RustRover and use compatible runners to build, preview, and package for each target. Generated projects use Cargo and the toolkit's usual build tools.
 
-Form changes are text diffs. The same command-line operations used in CI let AI agents inspect a form, propose edits, and validate them before a developer applies the diff.
+The Design view lets developers add forms, place and move controls, edit properties, and review agent changes. Agents use the standalone command line to discover the schema, inspect a form revision, and submit typed edits. Developers can compare the current and proposed form visually and inspect the JSON diff.
 
-RadRust is in planning. Read the [product requirements](requirements.md), [technical plan](architecture.md), [widgetset plan](widgetsets.md), and [release roadmap](roadmap.md).
+The repository includes a RustRover plugin build, a CLI, and Win32 dialog resource export. Read the [product requirements](requirements.md), [technical design](architecture.md), [widgetset plan](widgetsets.md), and [release roadmap](roadmap.md).

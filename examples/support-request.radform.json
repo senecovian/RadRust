@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "name": "Support request",
+  "forms": [
+    {
+      "id": "main",
+      "title": "Support request",
+      "width": 250,
+      "height": 150,
+      "controls": [
+        {
+          "id": "email_label",
+          "kind": "label",
+          "text": "Email address",
+          "bounds": { "x": 14, "y": 15, "width": 222, "height": 10 }
+        },
+        {
+          "id": "email",
+          "kind": "text_input",
+          "text": "",
+          "bounds": { "x": 14, "y": 28, "width": 222, "height": 15 }
+        },
+        {
+          "id": "subject_label",
+          "kind": "label",
+          "text": "Subject",
+          "bounds": { "x": 14, "y": 52, "width": 222, "height": 10 }
+        },
+        {
+          "id": "subject",
+          "kind": "text_input",
+          "text": "",
+          "bounds": { "x": 14, "y": 65, "width": 222, "height": 15 }
+        },
+        {
+          "id": "send",
+          "kind": "button",
+          "text": "Send",
+          "bounds": { "x": 159, "y": 119, "width": 77, "height": 17 },
+          "handler": "support::send"
+        }
+      ]
+    }
+  ]
+}

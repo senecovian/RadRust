@@ -1,6 +1,5 @@
-.vs/
-[Bb]in/
-[Oo]bj/
-*.user
+/target/
+/rustrover-plugin/build/
+*.radform.json.lock
 /docs/.jekyll-cache/
 /docs/_site/

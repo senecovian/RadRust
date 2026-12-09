@@ -1,0 +1,7 @@
+[
+  { "label": "Pointer" },
+  { "label": "Label", "kind": "label", "text": "Label", "width": 55, "height": 12 },
+  { "label": "Text input", "kind": "text_input", "text": "", "width": 75, "height": 15 },
+  { "label": "Button", "kind": "button", "text": "Button", "width": 60, "height": 16 },
+  { "label": "Checkbox", "kind": "checkbox", "text": "Checkbox", "width": 65, "height": 14 }
+]

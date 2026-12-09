@@ -10,7 +10,7 @@ description: The form designer, portable controls, and the development workflow
 - Place widgets in rows, columns, and grids using alignment, minimum size, spacing, padding, and expansion. Use the toolkit's font metrics and measure content so layouts handle resizing, high DPI, and longer translated text.
 - Bind events to typed application-owned Rust handlers. Moving a control or renaming its display name keeps the binding. Generating toolkit resources keeps handwritten handlers, assets, and manual resources available across builds.
 - Preview the selected widgetset using its real controls and sample data. Support alternative viewport sizes and input testing. The preview process receives form data and sample values. The build or run workflow launches the full application with its Rust handlers.
-- Use upstream Rust with rust-analyzer for editing and Cargo for building, running, testing, formatting, and linting. Debug Windows applications from Visual Studio. Package desktop apps on qualified Windows, Linux, and macOS build hosts using the selected toolkit's tooling.
+- Host the designer in RustRover on Windows, Linux, and macOS. Use its Rust editor, Cargo integration, and native debugger. Package apps on qualified Windows, Linux, and macOS build hosts using the selected toolkit's tooling.
 
 ## Shared coverage and toolkit capabilities
 
@@ -20,7 +20,7 @@ The designer shows fields and controls available to every selected target. A dev
 
 ## Command line and agent access
 
-The CLI must work independently of Visual Studio, with headless validation and generation plus a native runner where preview or UI tests need one. Designer operations and CLI commands use one implementation for schema validation, editing transactions, previews, and resource generation.
+The CLI must work independently of RustRover and its license. It must expose every RadRust project operation, with headless validation and generation and a native runner where preview or UI tests need one. Designer operations and CLI commands use one implementation for schema validation, editing transactions, previews, and resource generation.
 
 | Workflow | Required operations |
 | --- | --- |
@@ -29,8 +29,8 @@ The CLI must work independently of Visual Studio, with headless validation and g
 | Review and history | Validate batches, return a dry-run diff, apply against the reviewed revision, detect conflicts, and undo or redo edits. |
 | Preview and build | Validate and generate resources, request a toolkit preview and screenshot, and invoke build, test, and package on the selected runner. |
 
-Provide human-readable help, versioned JSON input and output, stable exit codes, and progress and cancellation for long-running work. Agents can use the CLI from any host that supports terminal tools. For an edit, the agent inspects the workspace, proposes a batch, and returns a diff and target diagnostics for review. The approved batch applies as one undoable change.
+Provide human-readable help, versioned JSON input and output, stable exit codes, and progress and cancellation for long-running work. Agents can use the CLI from any host that supports terminal tools. For an edit, the agent inspects the workspace, proposes a batch, and returns a diff and target diagnostics for review. The designer lets a developer compare the current and proposed form, inspect the source diff, apply or dismiss the proposal, and refine the result visually. The approved batch applies as one undoable change.
 
 ## Release completion
 
-A developer can create, preview, build, debug on Windows, and package a multi-form application from one form source and one set of Rust handlers on the required widgetsets. CI verifies the same outputs through the CLI and runs the packages outside Visual Studio. Publish a tested matrix naming the OS, CPU architecture, SDK versions, controls, and supported preview, build, and packaging capabilities for each combination.
+A developer can create, preview, build, debug, and package a multi-form application from one form source and one set of Rust handlers on the required widgetsets. CI verifies the same RadRust project operations through the CLI and runs the packaged applications without an IDE. Publish a tested matrix naming the OS, CPU architecture, SDK versions, controls, and supported preview, build, and packaging capabilities for each combination.
