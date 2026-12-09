@@ -6,6 +6,10 @@ RadRust is designed to cover the full desktop development workflow. Design forms
 
 **Status:** In development. The Slint desktop IDE includes a project explorer, component palette, form canvas, inspector, and proposal review. The standalone CLI shares the same project files and form commands. A separate Windows designer provides a native Win32 preview.
 
+## W.I.P. Screenshot
+
+![RadRust IDE with a form open in the designer](docs/ide-wip.png)
+
 ## Try the desktop IDE
 
 The Slint IDE targets Windows, Linux, and macOS. Build with Rust 1.95 or newer. Windows needs the MSVC build tools. Linux needs a supported X11 or Wayland desktop, Fontconfig development files and `pkg-config` to build, and a desktop portal or Zenity for native file dialogs. macOS uses the platform's desktop and developer tools.
