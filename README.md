@@ -1,23 +1,20 @@
 # RadRust
 
-RadRust brings Delphi-style visual RAD to RustRover and follows Lazarus's widgetset model for native desktop apps on Windows, Linux, and macOS. The project is a work in progress, with a visual form designer and standalone CLI available to try. RustRover supplies Rust editing, Cargo integration, debugging, and version control. [RustRover Cargo run and debug](https://www.jetbrains.com/help/rust/cargo-run-debug-configuration.html)
+**The Lazarus workflow for Rust, inside RustRover.**
 
-The portable control profile targets **Win32** on Windows, **GTK 4** on Linux, and **AppKit** on macOS, with **Qt 6 Widgets** as a common backend across all three. Forms describe the controls, layout, and events, and each widgetset supplies its own controls. [Widgetset plan](docs/widgetsets.md)
+RadRust aims for one-to-one workflow parity with Lazarus. Create a form application, place components from the palette, edit properties and events in the Object Inspector, write handlers in Rust, then build, run, and debug the desktop app from the same project. RustRover supplies the editor, Cargo integration, and debugger. RadRust supplies the visual designer and component model.
 
-AI agents can inspect the form schema and submit a validated batch using the CLI. In RustRover, the designer shows the proposed form and source diff. The developer can apply or discard the batch, then continue editing properties visually. CI can run the same validation without RustRover or an IDE account.
+![RadRust work in progress in RustRover](assets/radrust-wip.png)
 
-## Build and try the designer
+*Work in progress. The screenshot shows the current Form Application template and designer.*
 
-The current implementation ships a RustRover 2026.3 plugin and a standalone Rust CLI. The designer renders a layout view of version-one form documents. The CLI currently supports creating and inspecting projects, reviewing and applying proposals, and exporting Win32 dialog resources. Native preview, application generation, and the other widgetsets are part of the [release roadmap](docs/roadmap.md).
+## What we're building
 
-1. Build the CLI with `cargo build --locked -p radrust-cli`. Set `RADRUST_CLI` to the absolute path of the resulting executable before launching RustRover, or run `cargo install --locked --path crates/cli` to install it in the default Cargo binary directory.
-2. With JDK 25, run `java BuildPlugin.java "<RustRover installation>"` from `rustrover-plugin/`. On macOS, pass the path to `RustRover.app`. The plugin archive is `rustrover-plugin/build/RadRust.zip`.
-3. Install the archive in RustRover using **Settings → Plugins → Install Plugin from Disk**. Open [the support request form](examples/support-request.radform.json) and select **Design**. Use **Review Proposal…** to open [the matching example proposal](examples/support-request.proposal.json) before changing the form. Select a component from the palette and click the canvas to place it. Drag a control to move it, or double-click a property to edit its value. [RustRover plugin installation](https://www.jetbrains.com/help/rust/managing-plugins.html#install_plugin_from_disk)
+- **Form design.** A component palette, component tree, visual layout with alignment and resize tools, and an Object Inspector with Properties and Events.
+- **Forms and Rust together.** Declarative form resources in source control. Double-click an event to create or open its Rust handler, then run the same form you designed.
+- **One component model, multiple widgetsets.** A portable set of controls and events mapped to Win32 on Windows, GTK on Linux, and AppKit on macOS, with Qt Widgets as a common backend across desktop platforms. [Lazarus widgetset model](https://www.lazarus-ide.org/index.php?page=features)
+- **The same workflow from the terminal.** Project and designer operations have a standalone CLI for scripting, CI, and AI agents. Agent edits can be reviewed on the form and as a source diff before applying them.
 
-RustRover is installed and licensed separately. JetBrains offers a free non-commercial license and a paid subscription for commercial use. [JetBrains RustRover licensing](https://www.jetbrains.com/help/rust/register.html)
+## Current build
 
-Read the [project overview](docs/index.md), [product requirements](docs/requirements.md), and [technical design](docs/architecture.md).
-
-## GitHub Pages
-
-The site source is `docs/`. To publish it from GitHub, use **Settings → Pages → Deploy from a branch** and select `main` and `/docs`. [GitHub Pages publishing settings](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
+In RustRover, choose **File → New → Project → Form Application**. Place controls in **Design** and edit them in the inspector. The plugin and CLI support form creation, control edits, proposal review, and Win32 dialog resource export. The next milestone is to run a form as a native window and hit a breakpoint in a Rust event handler.

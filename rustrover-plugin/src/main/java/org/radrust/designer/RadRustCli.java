@@ -22,14 +22,24 @@ final class RadRustCli {
         if (proposal != null) {
             request.addProperty("proposal_source", proposal);
         }
-        Path executable = executable();
-        Process process = new ProcessBuilder(executable.toString(), "evaluate").start();
+        return run(JSON.toJson(request), "evaluate");
+    }
+
+    static Path scaffold(Path directory, String name) throws Exception {
+        return Path.of(run("", "scaffold", directory.toString(), "--name", name).get("form").getAsString());
+    }
+
+    private static JsonObject run(String inputText, String... arguments) throws Exception {
+        var command = new java.util.ArrayList<String>();
+        command.add(executable().toString());
+        command.addAll(java.util.List.of(arguments));
+        Process process = new ProcessBuilder(command).start();
         try (var tasks = Executors.newVirtualThreadPerTaskExecutor()) {
             var output = tasks.submit(() -> read(process.getInputStream()));
             var errors = tasks.submit(() -> read(process.getErrorStream()));
             var input = tasks.submit(() -> {
                 try (var stream = process.getOutputStream()) {
-                    stream.write(JSON.toJson(request).getBytes(StandardCharsets.UTF_8));
+                    stream.write(inputText.getBytes(StandardCharsets.UTF_8));
                 }
                 return null;
             });
@@ -63,7 +73,7 @@ final class RadRustCli {
         }
     }
 
-    private static Path executable() throws IOException {
+    static Path executable() throws IOException {
         String override = System.getenv("RADRUST_CLI");
         boolean windows = System.getProperty("os.name").startsWith("Windows");
         Path path = override == null || override.isBlank()

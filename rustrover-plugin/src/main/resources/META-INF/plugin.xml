@@ -1,7 +1,7 @@
 <idea-plugin>
     <id>org.radrust.designer</id>
     <name>RadRust</name>
-    <version>0.1.0</version>
+    <version>0.2.0</version>
     <vendor>RadRust</vendor>
     <idea-version since-build="263" until-build="263.*"/>
     <description>Design RadRust forms, edit control properties, and review CLI proposals in RustRover.</description>
@@ -9,5 +9,6 @@
     <depends>com.jetbrains.rust</depends>
     <extensions defaultExtensionNs="com.intellij">
         <fileEditorProvider implementation="org.radrust.designer.RadFormEditorProvider"/>
+        <directoryProjectGenerator implementation="org.radrust.designer.FormApplicationGenerator"/>
     </extensions>
 </idea-plugin>

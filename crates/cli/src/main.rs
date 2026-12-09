@@ -22,6 +22,12 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
+    /// Create a Cargo project with a starter RadRust form.
+    Scaffold {
+        directory: PathBuf,
+        #[arg(long)]
+        name: String,
+    },
     /// Create a project document with an empty main form.
     Init {
         project: PathBuf,
@@ -88,6 +94,10 @@ fn main() -> ExitCode {
 
 fn execute(command: Command) -> Result<Value> {
     match command {
+        Command::Scaffold { directory, name } => {
+            scaffold::create(&directory, name)?;
+            Ok(json!({"form": directory.join(scaffold::FORM_FILE)}))
+        }
         Command::Init { project, name } => {
             let project_data = Project::new(name);
             Store::new(project).initialize(&project_data)?;
@@ -150,3 +160,4 @@ fn load_proposal(path: PathBuf) -> Result<Proposal> {
         Proposal::load(&path)
     }
 }
+mod scaffold;

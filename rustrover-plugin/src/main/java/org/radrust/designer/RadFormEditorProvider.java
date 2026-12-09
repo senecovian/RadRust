@@ -8,6 +8,7 @@ import com.intellij.openapi.project.Project;
 import com.intellij.openapi.vfs.VirtualFile;
 
 public final class RadFormEditorProvider implements FileEditorProvider, DumbAware {
+    static final String ID = "radrust-form-designer";
     @Override
     public boolean accept(Project project, VirtualFile file) {
         return file.isInLocalFileSystem() && !file.isDirectory() && file.getName().endsWith(".radform.json");
@@ -20,7 +21,7 @@ public final class RadFormEditorProvider implements FileEditorProvider, DumbAwar
 
     @Override
     public String getEditorTypeId() {
-        return "radrust-form-designer";
+        return ID;
     }
 
     @Override
