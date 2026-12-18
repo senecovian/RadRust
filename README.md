@@ -2,6 +2,11 @@
 
 **A Lazarus-style RAD IDE, native widgetset library, and complete CLI for Rust desktop apps.**
 
+> [!WARNING]
+> RadRust is an experimental proof of concept exploring the idea of an Agentic RAD IDE, where developers and AI agents can work together within a traditional visual RAD environment.
+>
+> This project is intended for experimentation only. It is not production-ready, and its architecture, features, APIs, and project formats may change or be abandoned entirely. Do not use it for production applications.
+
 RadRust is designed to cover the full desktop development workflow. Design forms, wire their events to Rust, edit and debug the application, and build packages for the selected widgetsets. The same form and Rust handlers work with the shared control API. The required desktop targets are Win32 and Qt Widgets on Windows, GTK 4 and Qt Widgets on Linux, and AppKit and Qt Widgets on macOS.
 
 **Status:** In development. The Slint desktop IDE includes a project explorer, component palette, form canvas, inspector, and proposal review. The standalone CLI shares the same project files and form commands. A separate Windows designer provides a native Win32 preview.
