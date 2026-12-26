@@ -1,0 +1,9 @@
+[package]
+name="radrust"
+version.workspace=true
+edition.workspace=true
+
+[dependencies]
+rad-core.workspace=true
+wxdragon.workspace=true
+serde_json.workspace=true

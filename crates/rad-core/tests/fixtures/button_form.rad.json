@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "form-1",
+  "name": "MainForm",
+  "root": "window-1",
+  "nodes": [
+    {"id": "window-1", "kind": "wx.frame", "name": "main_window", "props": {"title": "Greeter", "clientSizeDip": [624, 441]}, "layout": {"kind": "absolute"}, "children": ["button-1"]},
+    {"id": "button-1", "kind": "wx.button", "name": "greet_button", "props": {"label": "Greet", "enabled": true}, "placement": {"boundsDip": [24, 80, 104, 32], "anchors": ["left", "top"]}, "events": {"click": "handler-1"}, "children": []}
+  ],
+  "handlers": [{"id": "handler-1", "symbol": "greet_button_click", "signature": "command.v1"}]
+}

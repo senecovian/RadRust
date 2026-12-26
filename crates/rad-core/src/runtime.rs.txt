@@ -1,0 +1,355 @@
+use std::any::Any;
+use std::cell::RefCell;
+use std::rc::Rc;
+use wxdragon::art_provider::{ArtClient, ArtId, ArtProvider};
+use wxdragon::prelude::*;
+use wxdragon::timer::Timer;
+
+#[derive(Clone, Copy, Debug)]
+pub struct ClickEvent;
+
+#[derive(Clone, Debug)]
+pub struct TextChangedEvent {
+    pub value: String,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct ToggleEvent {
+    pub checked: bool,
+}
+
+#[derive(Clone, Debug)]
+pub struct SelectEvent {
+    pub index: Option<u32>,
+    pub value: String,
+}
+
+impl SelectEvent {
+    pub fn new(index: Option<u32>, value: Option<String>) -> Self {
+        Self { index, value: value.unwrap_or_default() }
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct ValueEvent {
+    pub value: i32,
+}
+
+pub trait TextValue {
+    fn value(&self) -> String;
+}
+
+impl TextValue for TextCtrl {
+    fn value(&self) -> String {
+        self.get_value()
+    }
+}
+
+thread_local! {
+    static ALIVE: RefCell<Vec<Box<dyn Any>>> = RefCell::new(Vec::new());
+}
+
+pub fn keep_alive(value: impl Any) {
+    ALIVE.with(|a| a.borrow_mut().push(Box::new(value)));
+}
+
+pub fn fill(frame: &Frame, content: &Panel) {
+    let sizer = BoxSizer::builder(Orientation::Vertical).build();
+    sizer.add(content, 1, SizerFlag::Expand, 0);
+    frame.set_sizer(sizer, true);
+}
+
+pub fn anchor(host: &Panel, base: [i32; 2], items: Vec<(Box<dyn WxWidget>, [i32; 4], u8)>) {
+    let host = *host;
+    for (w, r, _) in &items {
+        let p = host.from_dip_point(Point::new(r[0], r[1]));
+        let s = host.from_dip(Size::new(r[2], r[3]));
+        w.set_size_with_pos(p.x, p.y, s.width, s.height);
+    }
+    if items.iter().all(|i| i.2 == 3) {
+        return;
+    }
+    host.on_size(move |e| {
+        let now = host.to_dip(host.get_client_size());
+        let (dw, dh) = (now.width - base[0], now.height - base[1]);
+        for (w, r, m) in &items {
+            let axis = |pos: i32, len: i32, near: bool, far: bool, d: i32| match (near, far) {
+                (true, false) => (pos, len),
+                (false, true) => (pos + d, len),
+                (true, true) => (pos, (len + d).max(0)),
+                (false, false) => (pos + d / 2, len),
+            };
+            let (x, width) = axis(r[0], r[2], m & 1 != 0, m & 4 != 0, dw);
+            let (y, height) = axis(r[1], r[3], m & 2 != 0, m & 8 != 0, dh);
+            let p = host.from_dip_point(Point::new(x, y));
+            let s = host.from_dip(Size::new(width, height));
+            w.set_size_with_pos(p.x, p.y, s.width, s.height);
+        }
+        e.skip(true);
+    });
+}
+
+pub fn art(name: &str) -> Bitmap {
+    let id = match name.to_ascii_lowercase().as_str() {
+        "new" => ArtId::New,
+        "save" => ArtId::FileSave,
+        "cut" => ArtId::Cut,
+        "copy" => ArtId::Copy,
+        "paste" => ArtId::Paste,
+        "undo" => ArtId::Undo,
+        "redo" => ArtId::Redo,
+        "delete" => ArtId::Delete,
+        "find" => ArtId::Find,
+        "help" => ArtId::Help,
+        "ok" => ArtId::TickMark,
+        "cancel" => ArtId::CrossMark,
+        _ => ArtId::FileOpen,
+    };
+    ArtProvider::get_bitmap(id, ArtClient::Toolbar, None).unwrap_or_else(|| Bitmap::new(16, 16).expect("bitmap"))
+}
+
+pub fn restyle_font(widget: &impl WxWidget, size: i32, bold: bool) {
+    if let Some(mut font) = widget.get_font() {
+        if size > 0 {
+            font.set_point_size(size);
+        }
+        if bold {
+            font.make_bold();
+        }
+        widget.set_font(&font);
+    }
+}
+
+pub fn fill_tree(tree: &TreeCtrl, paths: &[&str]) {
+    let mut known: Vec<(String, TreeItemId)> = Vec::new();
+    for path in paths {
+        let (parent, label) = path.rsplit_once('/').unwrap_or(("", path));
+        let item = match known.iter().find(|k| k.0 == parent) {
+            Some((_, p)) => tree.append_item(p, label, None, None),
+            None => tree.add_root(label, None, None),
+        };
+        if let Some(item) = item {
+            known.push((path.to_string(), item));
+        }
+    }
+    tree.expand_all();
+}
+
+pub fn add_columns(list: &ListCtrl, names: &[&str]) {
+    for (i, name) in names.iter().enumerate() {
+        list.insert_column(i as i64, name, ListColumnFormat::Left, list.from_dip_int(120));
+    }
+}
+
+thread_local! {
+    static COMMANDS: RefCell<Vec<(i32, String)>> = const { RefCell::new(Vec::new()) };
+    static TIMERS: RefCell<Vec<Rc<Timer<Frame>>>> = const { RefCell::new(Vec::new()) };
+}
+
+fn command_id(path: &str) -> i32 {
+    COMMANDS.with(|c| {
+        let mut c = c.borrow_mut();
+        let id = 7000 + c.len() as i32;
+        c.push((id, path.to_string()));
+        id
+    })
+}
+
+fn command_name(id: i32) -> Option<String> {
+    COMMANDS.with(|c| c.borrow().iter().find(|x| x.0 == id).map(|x| x.1.clone()))
+}
+
+fn listen(frame: Frame, ids: Vec<i32>, mut handler: impl FnMut(String) + 'static) {
+    frame.on_menu(move |e| match command_name(e.get_id()).filter(|_| ids.contains(&e.get_id())) {
+        Some(name) => handler(name.split('\t').next().unwrap_or("").to_string()),
+        None => e.skip(true),
+    });
+}
+
+#[derive(Clone, Copy)]
+pub struct MenuItems {
+    frame: Frame,
+    first: i32,
+    last: i32,
+}
+
+impl MenuItems {
+    pub fn on_command(&self, handler: impl FnMut(String) + 'static) {
+        listen(self.frame, (self.first..self.last).collect(), handler);
+    }
+}
+
+pub fn menu_bar(frame: &Frame, paths: &[&str]) -> MenuItems {
+    let mut menus: Vec<(String, Menu)> = Vec::new();
+    let mut ids = Vec::new();
+    for path in paths {
+        let (title, item) = path.split_once('/').unwrap_or((path, ""));
+        if !menus.iter().any(|m| m.0 == title) {
+            menus.push((title.to_string(), Menu::builder().build()));
+        }
+        let Some((_, menu)) = menus.iter().find(|m| m.0 == title) else { continue };
+        if item == "-" {
+            menu.append_separator();
+        } else if !item.is_empty() {
+            let id = command_id(path);
+            ids.push(id);
+            menu.append(id, item, "", ItemKind::Normal);
+        }
+    }
+    let mut bar = MenuBar::builder();
+    for (title, menu) in menus {
+        bar = bar.append(menu, &title);
+    }
+    frame.set_menu_bar(bar.build());
+    MenuItems { frame: *frame, first: ids.first().copied().unwrap_or(0), last: ids.last().map_or(0, |i| i + 1) }
+}
+
+#[derive(Clone, Copy)]
+pub struct ToolItems {
+    frame: Frame,
+    first: i32,
+    last: i32,
+}
+
+impl ToolItems {
+    pub fn on_command(&self, handler: impl FnMut(String) + 'static) {
+        listen(self.frame, (self.first..self.last).collect(), handler);
+    }
+}
+
+pub fn tool_bar(frame: &Frame, names: &[&str]) -> ToolItems {
+    let mut ids = Vec::new();
+    if let Some(bar) = frame.create_tool_bar(None, -1) {
+        for name in names {
+            if *name == "-" {
+                bar.add_separator();
+            } else {
+                let id = command_id(name);
+                ids.push(id);
+                bar.add_tool(id, name, &art(name), name);
+            }
+        }
+        bar.realize();
+    }
+    ToolItems { frame: *frame, first: ids.first().copied().unwrap_or(0), last: ids.last().map_or(0, |i| i + 1) }
+}
+
+#[derive(Clone, Copy)]
+pub struct RadTimer {
+    index: usize,
+    interval: i32,
+}
+
+impl RadTimer {
+    pub fn new(frame: &Frame, interval: i32, enabled: bool) -> Self {
+        let timer = Rc::new(Timer::new(frame));
+        if enabled {
+            timer.start(interval, false);
+        }
+        let index = TIMERS.with(|t| {
+            t.borrow_mut().push(timer);
+            t.borrow().len() - 1
+        });
+        Self { index, interval }
+    }
+
+    fn get(&self) -> Option<Rc<Timer<Frame>>> {
+        TIMERS.with(|t| t.borrow().get(self.index).cloned())
+    }
+
+    pub fn start(&self) {
+        if let Some(t) = self.get() {
+            t.start(self.interval, false);
+        }
+    }
+
+    pub fn stop(&self) {
+        if let Some(t) = self.get() {
+            t.stop();
+        }
+    }
+
+    pub fn on_tick(&self, mut handler: impl FnMut(()) + 'static) {
+        if let Some(t) = self.get() {
+            t.on_tick(move |_| handler(()));
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+pub struct OpenDialog {
+    frame: Frame,
+    title: &'static str,
+    filter: &'static str,
+}
+
+impl OpenDialog {
+    pub fn new(frame: &Frame, title: &'static str, filter: &'static str) -> Self {
+        Self { frame: *frame, title, filter }
+    }
+
+    pub fn show(&self) -> Option<std::path::PathBuf> {
+        let d = FileDialog::builder(&self.frame).with_message(self.title).with_wildcard(self.filter).with_style(FileDialogStyle::Open | FileDialogStyle::FileMustExist).build();
+        (d.show_modal() == ID_OK).then(|| d.get_path()).flatten().map(Into::into)
+    }
+}
+
+#[derive(Clone, Copy)]
+pub struct SaveDialog {
+    frame: Frame,
+    title: &'static str,
+    filter: &'static str,
+}
+
+impl SaveDialog {
+    pub fn new(frame: &Frame, title: &'static str, filter: &'static str) -> Self {
+        Self { frame: *frame, title, filter }
+    }
+
+    pub fn show(&self) -> Option<std::path::PathBuf> {
+        let d = FileDialog::builder(&self.frame).with_message(self.title).with_wildcard(self.filter).with_style(FileDialogStyle::Save | FileDialogStyle::OverwritePrompt).build();
+        (d.show_modal() == ID_OK).then(|| d.get_path()).flatten().map(Into::into)
+    }
+}
+
+#[derive(Clone, Copy)]
+pub struct DirectoryDialog {
+    frame: Frame,
+    title: &'static str,
+}
+
+impl DirectoryDialog {
+    pub fn new(frame: &Frame, title: &'static str) -> Self {
+        Self { frame: *frame, title }
+    }
+
+    pub fn show(&self) -> Option<std::path::PathBuf> {
+        let d = DirDialog::builder(&self.frame, self.title, "").build();
+        (d.show_modal() == ID_OK).then(|| d.get_path()).flatten().map(Into::into)
+    }
+}
+
+#[derive(Clone, Copy)]
+pub struct MessageBox {
+    frame: Frame,
+    title: &'static str,
+    text: &'static str,
+}
+
+impl MessageBox {
+    pub fn new(frame: &Frame, title: &'static str, text: &'static str) -> Self {
+        Self { frame: *frame, title, text }
+    }
+
+    pub fn show(&self) {
+        self.show_text(self.text);
+    }
+
+    pub fn show_text(&self, text: &str) {
+        MessageDialog::builder(&self.frame, text, self.title).build().show_modal();
+    }
+
+    pub fn confirm(&self, text: &str) -> bool {
+        MessageDialog::builder(&self.frame, text, self.title).with_style(MessageDialogStyle::YesNo).build().show_modal() == ID_YES
+    }
+}

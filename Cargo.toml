@@ -1,0 +1,17 @@
+[workspace]
+members=["crates/rad-core","crates/radrust"]
+resolver="3"
+exclude=["probe"]
+
+[workspace.package]
+version="0.1.0"
+edition="2024"
+
+[workspace.dependencies]
+wxdragon={version="=0.9.25",features=["aui","stc"]}
+serde={version="1",features=["derive"]}
+serde_json="1"
+rad-core={path="crates/rad-core"}
+
+[profile.release]
+debug=1
