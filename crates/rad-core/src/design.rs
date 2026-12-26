@@ -127,7 +127,10 @@ pub fn handles(r: Rect) -> impl Iterator<Item = ((i8, i8), (i32, i32))> {
 }
 
 pub fn hit(form: &Form, selected: &[String], x: i32, y: i32) -> Option<(String, Hit)> {
-    let all = bounds(form);
+    hit_in(form, &bounds(form), selected, x, y)
+}
+
+pub fn hit_in(form: &Form, all: &[(String, Rect)], selected: &[String], x: i32, y: i32) -> Option<(String, Hit)> {
     if let [one] = selected
         && let Some((_, r)) = all.iter().find(|(id, _)| id == one)
     {
@@ -172,8 +175,8 @@ pub fn resized(r: Rect, (hx, hy): (i8, i8), dx: i32, dy: i32, snapping: bool) ->
     [x, y, w.max(GRID), h.max(GRID)]
 }
 
-pub fn marquee(form: &Form, a: (i32, i32), b: (i32, i32)) -> Vec<String> {
+pub fn marquee(form: &Form, all: &[(String, Rect)], a: (i32, i32), b: (i32, i32)) -> Vec<String> {
     let m = [a.0.min(b.0), a.1.min(b.1), (a.0 - b.0).abs(), (a.1 - b.1).abs()];
     let kids = form.node(&form.root).map(|n| n.children.clone()).unwrap_or_default();
-    bounds(form).into_iter().filter(|(id, r)| kids.contains(id) && r[0] < m[0] + m[2] && r[0] + r[2] > m[0] && r[1] < m[1] + m[3] && r[1] + r[3] > m[1]).map(|(id, _)| id).collect()
+    all.iter().filter(|(id, r)| kids.contains(id) && r[0] < m[0] + m[2] && r[0] + r[2] > m[0] && r[1] < m[1] + m[3] && r[1] + r[3] > m[1]).map(|(id, _)| id.clone()).collect()
 }

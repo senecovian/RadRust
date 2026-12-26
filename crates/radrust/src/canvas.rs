@@ -11,6 +11,7 @@ const ACCENT: Colour = Colour::rgb(59, 142, 234);
 
 #[derive(Clone, Copy, PartialEq)]
 pub enum DragKind {
+    Window,
     Move,
     Resize((i8, i8)),
     Marquee,
@@ -33,10 +34,19 @@ fn origin(canvas: &Panel, app: &App) -> (i32, i32) {
     (canvas.from_dip_int(20) + st.scroll.0, canvas.from_dip_int(20) + st.scroll.1)
 }
 
+fn chrome(app: &App) -> (i32, i32) {
+    let form = app.st.borrow().active_form();
+    app.preview.borrow().shot.as_ref().filter(|s| Some(&s.form) == form.as_ref()).map_or((0, TITLE), |s| s.offset())
+}
+
 fn to_form(canvas: &Panel, app: &App, p: Point) -> (i32, i32) {
     let zoom = app.st.borrow().zoom;
-    let (s, o) = (scale(canvas, zoom), origin(canvas, app));
-    (((p.x - o.0) as f64 / s).round() as i32, (((p.y - o.1) as f64 / s) - TITLE as f64).round() as i32)
+    let (s, o, c) = (scale(canvas, zoom), origin(canvas, app), chrome(app));
+    (((p.x - o.0) as f64 / s - c.0 as f64).round() as i32, ((p.y - o.1) as f64 / s - c.1 as f64).round() as i32)
+}
+
+fn hit_at(app: &App, form: &Form, selected: &[String], x: i32, y: i32) -> Option<(String, Hit)> {
+    design::hit_in(form, &app.rects(form), selected, x, y)
 }
 
 fn pos(e: &WindowEventData) -> Option<Point> {
@@ -82,7 +92,7 @@ pub fn attach(app: &Rc<App>, canvas: Panel) {
     canvas.on_mouse_left_double_click(move |e| {
         if let Some(p) = pos(&e) {
             let (x, y) = to_form(&canvas, &a, p);
-            let hit = a.with_doc(|d| design::hit(&d.form, &[], x, y));
+            let hit = a.with_doc(|d| hit_at(&a, &d.form, &[], x, y));
             if let Some(Some((id, _))) = hit {
                 a.default_event(&id);
             }
@@ -121,7 +131,7 @@ pub fn attach(app: &Rc<App>, canvas: Panel) {
 
 fn context_menu(app: &Rc<App>, canvas: &Panel, p: Point) {
     let (x, y) = to_form(canvas, app, p);
-    let hit = app.with_doc(|d| design::hit(&d.form, &[], x, y).map(|h| h.0)).flatten();
+    let hit = app.with_doc(|d| hit_at(app, &d.form, &[], x, y).map(|h| h.0)).flatten();
     if let Some(id) = hit
         && !app.st.borrow().selection.contains(&id)
     {
@@ -154,20 +164,35 @@ fn press(app: &Rc<App>, canvas: &Panel, p: Point) {
         app.place(kind, x, y);
         return;
     }
-    let tab_click = app.with_doc(|d| {
-        let (id, _) = design::hit(&d.form, &[], x, y)?;
-        let n = d.form.node(&id).filter(|n| n.kind == "wx.notebook")?;
-        let r = design::bounds(&d.form).into_iter().find(|b| b.0 == id)?.1;
-        let i = (x - r[0] - 2) / TAB_WIDTH;
-        (y - r[1] < design::TAB_BAR && i >= 0 && (i as usize) < n.children.len()).then_some((id, i))
-    }).flatten();
+    let native: Option<(String, usize)> = app.preview.borrow().shot.as_ref().and_then(|s| s.tabs.iter().find(|t| x >= t.2[0] && x < t.2[0] + t.2[2] && y >= t.2[1] && y < t.2[1] + t.2[3]).map(|t| (t.0.clone(), t.1)));
+    let tab_click = native.filter(|_| cfg!(windows)).map(|t| (t.0, t.1 as i32)).or_else(|| {
+        app.with_doc(|d| {
+            let (id, _) = hit_at(app, &d.form, &[], x, y)?;
+            let n = d.form.node(&id).filter(|n| n.kind == "wx.notebook" && !cfg!(windows))?;
+            let r = app.rects(&d.form).into_iter().find(|b| b.0 == id)?.1;
+            let i = (x - r[0] - 2) / TAB_WIDTH;
+            (y - r[1] < design::TAB_BAR && i >= 0 && (i as usize) < n.children.len()).then_some((id, i))
+        }).flatten()
+    });
     if let Some((id, i)) = tab_click {
         app.edit(|d| d.set_prop(std::slice::from_ref(&id), "selection", i.into()));
         app.select(vec![id]);
         return canvas.refresh(false, None);
     }
     let selected = app.st.borrow().selection.clone();
-    let Some((hit, root)) = app.with_doc(|d| (design::hit(&d.form, &selected, x, y), d.form.root.clone())) else { return };
+    let Some((hit, root)) = app.with_doc(|d| (hit_at(app, &d.form, &selected, x, y), d.form.root.clone())) else { return };
+    let width = app.with_doc(|d| design::client_size(&d.form).0).unwrap_or(0);
+    if hit.is_none() && y < 0 && y >= -chrome(app).1 && x >= 0 && x < width {
+        let mut st = app.st.borrow_mut();
+        st.selection = vec![root];
+        st.drag = Some(Drag { start: (p.x, p.y), now: (p.x, p.y), kind: DragKind::Window, active: false });
+        st.stale = true;
+        drop(st);
+        if !canvas.has_capture() {
+            canvas.capture_mouse();
+        }
+        return;
+    }
     let multi = wxdragon::utils::get_key_state(WXK_CONTROL) || wxdragon::utils::get_key_state(WXK_SHIFT);
     let mut st = app.st.borrow_mut();
     let kind = match hit {
@@ -206,6 +231,14 @@ fn motion(app: &Rc<App>, canvas: &Panel, p: Point) {
     let (x, y) = to_form(canvas, app, p);
     {
         let mut st = app.st.borrow_mut();
+        if let Some(d) = st.drag.as_mut().filter(|d| d.kind == DragKind::Window) {
+            let (dx, dy) = (p.x - d.now.0, p.y - d.now.1);
+            d.now = (p.x, p.y);
+            st.scroll = (st.scroll.0 + dx, st.scroll.1 + dy);
+            drop(st);
+            canvas.refresh(false, None);
+            return;
+        }
         let Some(d) = st.drag.as_mut() else {
             drop(st);
             app.status_at(x, y);
@@ -243,8 +276,9 @@ fn release(app: &Rc<App>, canvas: &Panel) {
                     }
                 }
             }
+            DragKind::Window => {}
             DragKind::Marquee => {
-                let ids = app.with_doc(|doc| design::marquee(&doc.form, d.start, d.now)).unwrap_or_default();
+                let ids = app.with_doc(|doc| design::marquee(&doc.form, &app.rects(&doc.form), d.start, d.now)).unwrap_or_default();
                 if !ids.is_empty() {
                     app.st.borrow_mut().selection = ids;
                 }
@@ -480,7 +514,6 @@ struct Theme {
     edge: Colour,
     ink: Colour,
     dim: Colour,
-    dots: Colour,
 }
 
 fn theme(dark: bool) -> Theme {
@@ -498,7 +531,6 @@ fn theme(dark: bool) -> Theme {
         edge: c((98, 102, 112), (140, 140, 140)),
         ink: c((228, 230, 235), (20, 20, 20)),
         dim: c((128, 132, 142), (140, 140, 140)),
-        dots: c((82, 85, 94), (160, 160, 160)),
     }
 }
 
@@ -516,7 +548,11 @@ fn paint(app: &App, canvas: &Panel) {
     let s = scale(canvas, st.zoom);
     let o = (canvas.from_dip_int(20) + st.scroll.0, canvas.from_dip_int(20) + st.scroll.1);
     let form = &doc.form;
-    let mut rects = design::bounds(form);
+    let mut rects = app.rects(form);
+    let preview = app.preview.borrow();
+    let shot = preview.shot.as_ref().filter(|x| x.form == form.name);
+    let cut = shot.map_or((0, TITLE), |x| x.offset());
+    let mut ghosts = vec![];
     if let Some(d) = st.drag.filter(|d| d.active) {
         let (dx, dy) = (d.now.0 - d.start.0, d.now.1 - d.start.1);
         match d.kind {
@@ -524,8 +560,10 @@ fn paint(app: &App, canvas: &Panel) {
                 let moving: Vec<String> = doc.top_level(&st.selection).iter().flat_map(|i| form.subtree(i)).collect();
                 for (id, r) in &mut rects {
                     if moving.contains(id) {
+                        let from = *r;
                         r[0] = design::snap(r[0] + dx, st.snap);
                         r[1] = design::snap(r[1] + dy, st.snap);
+                        ghosts.push((from, *r));
                     }
                 }
             }
@@ -534,39 +572,47 @@ fn paint(app: &App, canvas: &Panel) {
                     *r = design::resized(*r, h, dx, dy, st.snap);
                 }
             }
-            DragKind::Marquee => {}
+            DragKind::Marquee | DragKind::Window => {}
         }
     }
     let Some(&(_, [_, _, w, h])) = rects.first() else { return };
-    let chrome = Painter { dc: &dc, s, o, clip: Default::default() };
-    chrome.rect([0, 0, w, TITLE], Some(t.title), Some(t.edge));
-    let title = form.node(&form.root).and_then(|n| n.props.get("title")).and_then(|v| v.as_str()).unwrap_or("");
-    chrome.text(title, [0, 0, w - 90, TITLE], 10, false, t.ink);
-    chrome.text("─   □   ✕", [w - 90, 0, 90, TITLE], 0, true, t.ink);
-    let p = Painter { dc: &dc, s, o: (o.0, o.1 + (TITLE as f64 * s).round() as i32), clip: Default::default() };
-    p.rect([0, 0, w, h], Some(t.client), Some(t.edge));
-    if s >= 0.75 {
-        dc.set_pen(t.dots, 1, PenStyle::Solid);
-        for gx in (design::GRID..w).step_by(design::GRID as usize) {
-            for gy in (design::GRID..h).step_by(design::GRID as usize) {
-                dc.draw_point(p.o.0 + p.px(gx), p.o.1 + p.px(gy));
+    let p = Painter { dc: &dc, s, o: (o.0 + (cut.0 as f64 * s).round() as i32, o.1 + (cut.1 as f64 * s).round() as i32), clip: Default::default() };
+    match shot {
+        Some(shot) => {
+            dc.draw_bitmap(&shot.bitmap, o.0, o.1, false);
+            for (from, to) in ghosts {
+                if let Some(b) = shot.crop(from) {
+                    dc.draw_bitmap(&b, p.o.0 + p.px(to[0]), p.o.1 + p.px(to[1]), false);
+                }
+            }
+            for (id, r) in &rects {
+                if let Some(n) = form.node(id).filter(|n| !design::visual(n)) {
+                    p.component(form, n, *r, &t);
+                }
+            }
+        }
+        None if cfg!(windows) => {
+            dc.set_text_foreground(t.dim);
+            dc.draw_text("Loading form…", o.0, o.1);
+        }
+        None => {
+            let title = form.node(&form.root).and_then(|n| n.props.get("title")).and_then(|v| v.as_str()).unwrap_or("");
+            let bar = Painter { dc: &dc, s, o, clip: Default::default() };
+            bar.rect([0, 0, w, TITLE], Some(t.title), Some(t.edge));
+            bar.text(title, [0, 0, w, TITLE], 10, false, t.ink);
+            p.rect([0, 0, w, h], Some(t.client), Some(t.edge));
+            let mut stack = vec![form.root.as_str()];
+            while let Some(id) = stack.pop() {
+                let Some(n) = form.node(id) else { continue };
+                if id != form.root
+                    && let Some((_, r)) = rects.iter().find(|(i, _)| i == id)
+                {
+                    p.component(form, n, *r, &t);
+                }
+                stack.extend(n.children.iter().rev().map(String::as_str));
             }
         }
     }
-    dc.set_clipping_region(p.o.0, p.o.1, p.px(w), p.px(h));
-    p.clip.set(Some((p.o.0, p.o.1, p.px(w), p.px(h))));
-    let mut stack = vec![form.root.as_str()];
-    while let Some(id) = stack.pop() {
-        let Some(n) = form.node(id) else { continue };
-        if id != form.root
-            && let Some((_, r)) = rects.iter().find(|(i, _)| i == id)
-        {
-            p.component(form, n, *r, &t);
-        }
-        stack.extend(n.children.iter().rev().map(String::as_str));
-    }
-    dc.destroy_clipping_region();
-    p.clip.set(None);
     for (id, r) in &rects {
         if st.selection.contains(id) {
             p.rect(*r, None, Some(ACCENT));
@@ -582,9 +628,5 @@ fn paint(app: &App, canvas: &Panel) {
     }
     if let Some(d) = st.drag.filter(|d| d.active && d.kind == DragKind::Marquee) {
         p.rect([d.start.0.min(d.now.0), d.start.1.min(d.now.1), (d.now.0 - d.start.0).abs(), (d.now.1 - d.start.1).abs()], None, Some(ACCENT));
-    }
-    if form.nodes.iter().any(|n| design::layout_kind(n) != "absolute" && components::find(&n.kind).is_some_and(|c| c.container) && !n.children.is_empty()) {
-        dc.set_text_foreground(t.dim);
-        dc.draw_text("Sizer positions are estimates; Run shows native layout.", o.0, o.1 + p.px(h + TITLE + 8));
     }
 }

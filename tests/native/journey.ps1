@@ -17,9 +17,11 @@ function CY($fy){ S (48+$fy) }
 function Type-Text($h,$text){ foreach($c in $text.ToCharArray()){ [void][Hd]::Send($h,0x102,[int]$c,0) } }
 function Key($h,$vk){ [void][Hd]::Send($h,0x100,$vk,0); [void][Hd]::Send($h,0x101,$vk,0) }
 function Place($index,$fx,$fy){
-  $b=@(Kids|Where-Object {$_.C -eq 'Button' -and $_.V -and $_.T -eq ''}|Sort-Object {(Rect $_.H).l})
-  [void][Hd]::Send($b[$index].H,0xF5,0,0); Start-Sleep -Milliseconds 300
-  $canvas=(Page).H; Mouse $canvas 0x201 (CX $fx) (CY $fy); Mouse $canvas 0x202 (CX $fx) (CY $fy)
+  $b=(@(Kids|Where-Object {$_.C -eq 'Button' -and $_.V -and $_.T -eq ''}|Sort-Object {(Rect $_.H).l}))[$index].H
+  $canvas=(Page).H; $c=Rect $canvas; $o=Rect $b
+  [void][Hd]::Send($b,0x201,1,(Pack-Point 8 8))
+  [void][Hd]::Send($b,0x200,1,(Pack-Point ($c.l+(CX $fx)-$o.l) ($c.t+(CY $fy)-$o.t)))
+  [void][Hd]::Send($b,0x202,0,(Pack-Point ($c.l+(CX $fx)-$o.l) ($c.t+(CY $fy)-$o.t)))
   Start-Sleep -Milliseconds 600
 }
 function Set-Row($row,$value){

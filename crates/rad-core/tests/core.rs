@@ -113,3 +113,22 @@ fn every_component_generates() {
     let second = p.add_form("AboutDialog").unwrap();
     p.save(&[&d.form, &second], &[(&user_path("MainForm"), &code)]).unwrap();
 }
+
+#[test]
+fn agent_edits_are_atomic() {
+    let dir = temp("agent");
+    let mut p = Project::create(&dir, "Agent").unwrap();
+    let ops = serde_json::json!([
+        {"op": "add", "kind": "wx.textctrl", "name": "name_input", "bounds": [24, 24, 200, 28]},
+        {"op": "add", "kind": "wx.button", "name": "greet", "props": {"label": "Greet"}},
+        {"op": "bind", "target": "greet", "event": "click"}
+    ]);
+    let out = rad_core::agent::apply(&mut p, "MainForm", &ops).unwrap();
+    assert_eq!(out["results"][2]["handler"], "greet_click");
+    let before = fs::read(dir.join("forms/main_form.rad.json")).unwrap();
+    let bad = serde_json::json!([{"op": "remove", "target": "greet"}, {"op": "set", "target": "nobody"}]);
+    assert!(rad_core::agent::apply(&mut p, "MainForm", &bad).is_err());
+    assert_eq!(fs::read(dir.join("forms/main_form.rad.json")).unwrap(), before);
+    assert!(rad_core::agent::show(&mut p, "MainForm").unwrap().to_string().contains("greet_click"));
+    assert!(p.drift().unwrap().is_empty());
+}

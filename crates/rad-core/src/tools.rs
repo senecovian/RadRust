@@ -99,8 +99,23 @@ pub fn build_env() -> Vec<(String, String)> {
     env
 }
 
+fn user_dir(windows: &str, xdg: &str, mac: &str, unix: &str) -> Option<PathBuf> {
+    let var = |k: &str| std::env::var_os(k).filter(|v| !v.is_empty()).map(PathBuf::from);
+    if cfg!(windows) {
+        var(windows)
+    } else if cfg!(target_os = "macos") {
+        var("HOME").map(|h| h.join(mac))
+    } else {
+        var(xdg).or_else(|| var("HOME").map(|h| h.join(unix)))
+    }
+}
+
+pub fn config_dir() -> PathBuf {
+    std::env::var_os("RADRUST_CONFIG_DIR").map(PathBuf::from).unwrap_or_else(|| user_dir("APPDATA", "XDG_CONFIG_HOME", "Library/Application Support", ".config").unwrap_or_default().join("RadRust"))
+}
+
 pub fn target_dir() -> Option<PathBuf> {
-    std::env::var_os("RADRUST_TARGET_DIR").map(PathBuf::from).or_else(|| std::env::var_os("LOCALAPPDATA").map(|d| PathBuf::from(d).join("RadRust/build-cache")))
+    std::env::var_os("RADRUST_TARGET_DIR").map(PathBuf::from).or_else(|| user_dir("LOCALAPPDATA", "XDG_CACHE_HOME", "Library/Caches", ".cache").map(|d| d.join("RadRust/build-cache")))
 }
 
 pub fn doctor() -> String {
@@ -116,6 +131,16 @@ pub fn doctor() -> String {
     };
     line("rustc", run("rustc", &["-V"]), "install Rust with rustup (x86_64-pc-windows-msvc)");
     line("cargo", run("cargo", &["-V"]), "install Rust with rustup");
+    if !cfg!(windows) {
+        line("C++ compiler", run("c++", &["--version"]).and_then(|v| v.lines().next().map(str::to_string)), "install g++ or clang");
+        line("cmake", run("cmake", &["--version"]).and_then(|v| v.lines().next().map(str::to_string)), "install cmake");
+        line("ninja", run("ninja", &["--version"]), "install ninja-build");
+        if cfg!(target_os = "linux") {
+            line("GTK 3 headers", run("pkg-config", &["--modversion", "gtk+-3.0"]), "install libgtk-3-dev");
+        }
+        line("rust-analyzer", run("rust-analyzer", &["--version"]), "optional: rustup component add rust-analyzer");
+        return o;
+    }
     line("Visual C++ x64 tools", visual_studio().map(|_| "found".into()), "install the 'Desktop development with C++' workload");
     for t in ["cl.exe", "link.exe", "rc.exe", "cmake.exe", "ninja.exe"] {
         line(t, on_path(t).then(|| "on build PATH".into()), "add the C++ CMake tools and Windows SDK in the Visual Studio Installer");
@@ -152,6 +177,8 @@ impl Job {
     pub fn start(program: &Path, args: &[&str], cwd: &Path, env: &[(String, String)]) -> std::io::Result<Self> {
         let mut c = Command::new(program);
         c.args(args).current_dir(cwd).envs(env.iter().cloned()).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
+        #[cfg(unix)]
+        std::os::unix::process::CommandExt::process_group(&mut c, 0);
         let mut child = hidden(&mut c).spawn()?;
         let (tx, rx) = channel();
         if let Some(o) = child.stdout.take() {
@@ -192,7 +219,14 @@ impl Job {
 
     pub fn kill(&mut self) {
         if !self.done {
-            let _ = hidden(Command::new("taskkill").args(["/T", "/F", "/PID", &self.child.id().to_string()])).output();
+            let id = self.child.id().to_string();
+            let mut stop = if cfg!(windows) { Command::new("taskkill") } else { Command::new("kill") };
+            if cfg!(windows) {
+                stop.args(["/T", "/F", "/PID", &id]);
+            } else {
+                stop.args(["-KILL", "--", &format!("-{id}")]);
+            }
+            let _ = hidden(&mut stop).output();
             let _ = self.child.wait();
             self.done = true;
         }

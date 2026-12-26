@@ -1,0 +1,39 @@
+name: ci
+on: [push, pull_request]
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libgtk-3-dev libgl1-mesa-dev libglu1-mesa-dev libxtst-dev libclang-dev cmake ninja-build
+      - if: runner.os == 'macOS'
+        run: brew list ninja || brew install ninja
+      - if: runner.os == 'Windows'
+        uses: ilammy/msvc-dev-cmd@v1
+      - name: Test core
+        run: cargo test --release -p rad-core 2>&1 | tee test.log || { grep -E "^error|panicked|FAILED" -A5 test.log | head -40 | sed 's/^/::error::/'; exit 1; }
+      - name: Build IDE and CLI
+        run: cargo build --release --workspace 2>&1 | tee build.log || { grep -E "^error" -A8 build.log | head -60 | sed 's/^/::error::/'; exit 1; }
+      - name: Build an app made by the CLI
+        run: |
+          export CARGO_TARGET_DIR="$PWD/target/sample"
+          ./target/release/rad-cli new sample
+          ./target/release/rad-cli apply sample MainForm '[{"op":"add","kind":"wx.button","name":"greet"},{"op":"bind","target":"greet","event":"click"}]'
+          ./target/release/rad-cli build sample || { echo "::error::sample app failed to build"; exit 1; }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: radrust-${{ runner.os }}
+          path: |
+            target/release/radrust*
+            target/release/rad-cli*
+            !target/release/*.d
+            !target/release/*.pdb

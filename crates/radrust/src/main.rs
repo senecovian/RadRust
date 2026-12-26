@@ -4,13 +4,16 @@ mod canvas;
 mod code;
 mod editor;
 mod icons;
+mod preview;
 mod run;
 mod views;
+#[cfg(windows)]
+mod win32;
 
-use rad_core::{components, design, document::{Align, Document}, model::Node, project::*, tools};
+use rad_core::{components, design, document::{Align, Document}, model::Node, project::*, tools::{self, config_dir}};
 use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::rc::Rc;
 use wxdragon::appearance::Appearance;
 use wxdragon::event::WindowEventData;
@@ -106,10 +109,7 @@ pub struct App {
     pub syncing: Cell<bool>,
     pub ticks: Cell<u32>,
     pub dark: bool,
-}
-
-pub fn config_dir() -> PathBuf {
-    std::env::var_os("RADRUST_CONFIG_DIR").map(PathBuf::from).unwrap_or_else(|| PathBuf::from(std::env::var_os("APPDATA").unwrap_or_default()).join("RadRust"))
+    pub preview: RefCell<preview::Preview>,
 }
 
 impl App {
@@ -171,7 +171,7 @@ impl App {
             while !d.form.node(&target).and_then(|n| components::find(&n.kind)).is_some_and(|c| c.container) {
                 target = d.form.parent_of(&target).map_or_else(|| d.form.root.clone(), |p| p.id.clone());
             }
-            let r = design::bounds(&d.form).into_iter().find(|b| b.0 == target).map_or([0; 4], |b| b.1);
+            let r = self.rects(&d.form).into_iter().find(|b| b.0 == target).map_or([0; 4], |b| b.1);
             d.add(kind, &target, (design::snap(x - r[0], snap), design::snap(y - r[1], snap)))
         });
         let mut st = self.st.borrow_mut();
@@ -549,6 +549,7 @@ impl App {
             self.update_title();
             self.refresh_canvas();
         }
+        self.update_preview();
         self.poll_job();
         if n.is_multiple_of(50) {
             self.check_external();
@@ -686,7 +687,7 @@ fn build_ui(dark: bool) -> Rc<App> {
     aui.update();
 
     let v = Views { frame, tabs, structure, structure_filter, selector, prop_filter, inspector, grid, events, files, search, palette, outline, output, problems, log };
-    let app = Rc::new(App { v, st: RefCell::new(State { zoom: 1.0, snap: true, ..Default::default() }), layout: RefCell::new(aui.save_perspective()), aui, syncing: Cell::new(false), ticks: Cell::new(0), dark });
+    let app = Rc::new(App { v, st: RefCell::new(State { zoom: 1.0, snap: true, ..Default::default() }), layout: RefCell::new(aui.save_perspective()), aui, syncing: Cell::new(false), ticks: Cell::new(0), dark, preview: Default::default() });
 
     for (b, kind) in buttons {
         let a = app.clone();

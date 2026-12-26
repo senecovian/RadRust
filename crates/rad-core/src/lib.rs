@@ -1,3 +1,4 @@
+pub mod agent;
 pub mod codegen;
 pub mod components;
 pub mod design;
